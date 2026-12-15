@@ -1,0 +1,123 @@
+# dsh-stock-monitor
+
+DeepSeek Harness（DSH）用的 A 股盯盘插件。它运行在 DSH Host 内，定时生成盘前、盘中、收盘报告，收盘后筛选关注个股，并通过本机 SurfCore 桥接把报告发到 QQ。
+
+## 功能
+
+- **盘前 09:26**（交易日）：指数、持仓、关注个股、技术信号和次日概率。
+- **盘中异动**：阈值触发推送，约每 10 分钟检查一次。
+- **收盘 15:06**：收盘总结、每日关注个股精选（默认主板，可开启创业板/科创板）、以及设置了持仓数量后的**持仓今日盈亏**。
+- **QQ 推送**：报告发送到主人私聊和配置的群，走 SurfCore。
+- **QQ 指令**：主人在私聊里添加关注、添加/更新持仓、设置持仓数量。
+- **Agent 工具**：`stock_monitor_status`、`stock_monitor_manage`、`stock_monitor_picks`。
+
+插件自己定时，不依赖 Windows 计划任务。只有 DSH 在运行时才会检查。
+
+## 前置条件
+
+- DeepSeek Harness `^0.3.0-rc.2`（由运行的 DSH 提供 Node）。
+- 本机正在运行的 SurfCore QQ 桥接，提供：
+  - 控制台令牌文件（发消息用）；
+  - `social-v2.json` 状态（读取主人 QQ 指令用）。
+- 能访问东方财富、新浪的行情接口。
+- 接收群必须同时在 SurfCore 的 `allow.groups` 白名单里。
+
+## 安装
+
+用 DSH 插件管理器安装 GitHub 源码：
+
+```sh
+dsh plugin add github:Linkus97/dsh-stock-monitor
+```
+
+也可以在插件页 / 插件市场里用仓库地址安装。
+
+首次启用时，插件会创建：
+
+```text
+~/.dsh/stock-monitor/
+  config.json        # 从 config.example.json 复制
+  data/              # 状态、日K缓存、picks.json
+  out/               # 报告和 AI 输入文件
+  logs/              # 监控/QQ 日志
+```
+
+要收到 QQ 消息，先编辑 `~/.dsh/stock-monitor/config.json`，至少填写：
+
+- `qq.bridgeUrl`、`qq.consoleTokenFile`、`qq.groups`
+- `commands.surfcoreStateFile`、`commands.ownerQQ`、`commands.conversationKey`
+- `stocks`（或之后用 QQ 指令 / `stock_monitor_manage` 工具添加）
+
+后台检查每轮都会重新读取配置，改完后一般不用重启 DSH。完整字段见 [config.example.json](config.example.json)。
+
+数据目录可以用插件行的 `homeDir` 配置，或环境变量 `STOCK_MONITOR_HOME` 修改。插件级配置：
+
+| 配置 | 默认 | 说明 |
+| --- | --- | --- |
+| `homeDir` | `~/.dsh/stock-monitor` | `config.json` 和 `data/`、`out/`、`logs/` 所在目录 |
+| `enableScheduler` | `true` | 是否启动内置的监控和 QQ 指令定时器 |
+| `tickIntervalSeconds` | `60` | 多久启动一次监控检查 |
+| `commandIntervalSeconds` | `60` | 多久启动一次 QQ 指令监听 |
+
+## QQ 配置
+
+主人私聊走 SurfCore 的主人通知接口，群消息走群发接口；群白名单由 SurfCore 控制。
+
+主人私聊指令（一行一条）：
+
+```text
+关注 台基股份
+关注 300046
+持仓 兆易创新 500股
+持仓 600519 100股
+持仓数量 603986 800
+持仓数量 兆易创新 800股
+```
+
+`1手` 会按 100 股换算。持仓可以先不填数量；只有填了数量的持仓才会计算今日盈亏。
+
+指令游标保存在 `data/commands-state.json`，不会回放旧聊天记录。
+
+## 每日精选的板块选项
+
+`config.json` 里的 `picks.boards` 控制每日选股范围：
+
+```json
+"boards": { "main": true, "chinext": false, "star": false }
+```
+
+- `main` — 沪深主板，**默认开启**
+- `chinext` — 创业板（300/301），默认关闭
+- `star` — 科创板（688/689），默认关闭
+
+北交所、ST/退市、涨跌停、N/C 新股始终排除。改完可以调用 `stock_monitor_picks` 或 `picks` 命令立即重选；不操作的话下一次收盘生效。
+
+## 工具
+
+| 工具 | 用途 |
+| --- | --- |
+| `stock_monitor_status` | 生成当前快照文本，不发 QQ |
+| `stock_monitor_manage` | 添加关注，或添加/更新持仓及数量 |
+| `stock_monitor_picks` | 立即重新运行每日选股 |
+
+## 停止 / 卸载
+
+- 在 DSH 插件页关闭插件，或把 `enableScheduler` 设为 `false`，可停止后台检查。
+- 卸载插件不会删除数据目录。
+- 如果你之前装过独立版的 Windows 计划任务 `DSH-StockMonitor` 或 `DSH-StockCommands`，启用本插件定时器前请先移除，否则两套系统可能重复推送：
+
+```powershell
+Unregister-ScheduledTask -TaskName DSH-StockMonitor -Confirm:$false -ErrorAction SilentlyContinue
+Unregister-ScheduledTask -TaskName DSH-StockCommands -Confirm:$false -ErrorAction SilentlyContinue
+```
+
+## 数据与限制
+
+- 行情和日K来自东方财富、新浪的公开接口。报告可能包含持仓和持仓数量，请谨慎配置 QQ 接收方。
+- 只有 DSH 运行时定时器才会工作；DSH 关闭时不会推送。
+- 每日精选是基于量价/趋势的筛选，不构成投资建议，也不保证收益；盘前/次日概率只是近期样本的统计摘要。
+- 持仓数量保存在本地 `config.json`；没有成本价字段，因此收盘报告只显示今日浮动盈亏，不是累计盈亏。
+
+## 许可证
+
+MIT

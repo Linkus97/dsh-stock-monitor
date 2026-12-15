@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "A-share stock monitor",
+    "description": "Monitors A-share indices, sectors, holdings and daily watchlist picks inside DSH: a pre-open forecast at 09:26, threshold-based intraday checks about every 10 minutes, a 15:06 close summary with daily P&L and next-day probabilities, and a post-close picker (main board by default; ChiNext and STAR optional). Reports are pushed to the owner's QQ and whitelisted groups through a local SurfCore QQ bridge; the owner can add watchlist items, holdings and share counts by private QQ command. Adds stock_monitor_status, stock_monitor_manage and stock_monitor_picks tools. First activation seeds config.json under ~/.dsh/stock-monitor; set the SurfCore paths, owner QQ and groups there. Requires network access to Eastmoney/Sina and a running SurfCore bridge. Disable the plugin or set enableScheduler to false to stop background pushes."
+  }
+}

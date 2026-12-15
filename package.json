@@ -1,0 +1,54 @@
+{
+  "name": "dsh-stock-monitor",
+  "version": "1.0.0",
+  "description": "A-share stock monitor with scheduled pre-open, intraday and close reports, QQ push through a local SurfCore bridge, daily watchlist picks, and holding P&L.",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "monitor.mjs",
+    "commands.mjs",
+    "lib",
+    "config.example.json",
+    "cordis.patch.yml",
+    "locale",
+    "icon.svg",
+    "icon.png",
+    "README.md",
+    "README.zh.md",
+    "LICENSE"
+  ],
+  "icon": "icon.svg",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Linkus97/dsh-stock-monitor.git"
+  },
+  "homepage": "https://github.com/Linkus97/dsh-stock-monitor#readme",
+  "bugs": {
+    "url": "https://github.com/Linkus97/dsh-stock-monitor/issues"
+  },
+  "author": "Linkus97",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.2",
+    "node": "^22.19.0 || >=24"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "stock-monitor",
+    "a-share",
+    "qq"
+  ],
+  "license": "MIT"
+}

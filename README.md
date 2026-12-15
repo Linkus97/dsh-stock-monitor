@@ -1,0 +1,123 @@
+# dsh-stock-monitor
+
+An A-share market monitor for DeepSeek Harness (DSH). It runs inside the DSH Host, prepares scheduled pre-open, intraday and close reports, picks up to three watchlist stocks after the close, and sends reports to QQ through a local SurfCore bridge.
+
+## Features
+
+- **Pre-open** at 09:26 on trading days: index quotes, holdings, watchlist picks, technical signals and next-day probabilities.
+- **Intraday** threshold-based alerts, checked about every 10 minutes.
+- **Close** at 15:06: close report, daily watchlist picks (main board by default; ChiNext and STAR Market are optional), and **holding P&L for the day** when share quantities are set.
+- **QQ delivery**: reports go to the owner's private chat and configured groups through SurfCore.
+- **QQ commands** from the owner's private chat: add watchlist stocks, add/change holdings, set share quantities.
+- **Agent tools**: `stock_monitor_status`, `stock_monitor_manage`, `stock_monitor_picks`.
+
+The plugin schedules itself while DSH is running. It does not install or use Windows Task Scheduler.
+
+## Requirements
+
+- DeepSeek Harness `^0.3.0-rc.2` (the running DSH provides Node).
+- A running local SurfCore QQ bridge with:
+  - a console token file (for sending messages), and
+  - `social-v2.json` state (for reading the owner's QQ commands).
+- Network access to Eastmoney and Sina quote endpoints.
+- The groups that should receive messages must also be in SurfCore's own `allow.groups` whitelist.
+
+## Install
+
+Install the GitHub source with DSH's plugin manager:
+
+```sh
+dsh plugin add github:Linkus97/dsh-stock-monitor
+```
+
+You can also install it from the Plugins page / Plugin Market using the repository URL.
+
+When the plugin is enabled for the first time, it creates:
+
+```text
+~/.dsh/stock-monitor/
+  config.json        # created from config.example.json
+  data/              # state, daily K-line cache, picks.json
+  out/               # reports and AI input files
+  logs/              # monitor/QQ logs
+```
+
+Edit `~/.dsh/stock-monitor/config.json` before expecting QQ delivery. At minimum set:
+
+- `qq.bridgeUrl`, `qq.consoleTokenFile`, and `qq.groups`
+- `commands.surfcoreStateFile`, `commands.ownerQQ`, and `commands.conversationKey`
+- `stocks` (or add them with QQ commands or the `stock_monitor_manage` tool)
+
+The background check re-reads this file on every run, so config edits take effect without restarting DSH. See [config.example.json](config.example.json) for all fields.
+
+To change the data directory, set `homeDir` in the plugin row config, or set the `STOCK_MONITOR_HOME` environment variable. The plugin-level settings are:
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `homeDir` | `~/.dsh/stock-monitor` | Where `config.json` and `data/`, `out/`, `logs/` live |
+| `enableScheduler` | `true` | Start the built-in monitor and QQ-command timers |
+| `tickIntervalSeconds` | `60` | How often the monitor check is launched |
+| `commandIntervalSeconds` | `60` | How often the QQ command watcher is launched |
+
+## QQ setup
+
+The monitor sends the owner's private messages to SurfCore's owner notification endpoint and group messages to its group send endpoint. The group whitelist is enforced by SurfCore.
+
+Owner QQ commands (private chat, one command per line):
+
+```text
+关注 台基股份
+关注 300046
+持仓 兆易创新 500股
+持仓 600519 100股
+持仓数量 603986 800
+持仓数量 兆易创新 800股
+```
+
+`1手` is converted to 100 shares. A holding can be added without a quantity; daily P&L is only calculated for holdings that have a quantity.
+
+The plugin records its command cursor in `data/commands-state.json`, so old chat history is not replayed.
+
+## Watchlist board option
+
+`picks.boards` in `config.json` controls which boards the daily picker scans:
+
+```json
+"boards": { "main": true, "chinext": false, "star": false }
+```
+
+- `main` — Shanghai/Shenzhen main board, **on by default**
+- `chinext` — ChiNext (300/301), off by default
+- `star` — STAR Market (688/689), off by default
+
+Beijing Stock Exchange, ST/delisting names, limit-up/limit-down stocks and N/C new listings are always excluded. Run `stock_monitor_picks` or the `picks` command after changing the setting to refresh immediately; otherwise the next close uses it.
+
+## Tools
+
+| Tool | Use |
+| --- | --- |
+| `stock_monitor_status` | Build the current snapshot as text without sending QQ |
+| `stock_monitor_manage` | Add a watchlist stock or add/update a holding and its quantity |
+| `stock_monitor_picks` | Re-run the daily picker now |
+
+## Stop or remove
+
+- Disable the plugin in DSH's Plugins page, or set `enableScheduler` to `false`, to stop background work.
+- Removing the plugin leaves the data directory in place.
+- If you previously installed the standalone Windows tasks `DSH-StockMonitor` or `DSH-StockCommands`, remove them before enabling this plugin's scheduler; otherwise both systems can push duplicate messages:
+
+```powershell
+Unregister-ScheduledTask -TaskName DSH-StockMonitor -Confirm:$false -ErrorAction SilentlyContinue
+Unregister-ScheduledTask -TaskName DSH-StockCommands -Confirm:$false -ErrorAction SilentlyContinue
+```
+
+## Data and limitations
+
+- Quotes and daily candles are fetched from Eastmoney and Sina public endpoints. Reports may contain holdings and share quantities; configure QQ recipients carefully.
+- The scheduler only runs while DSH is running. If DSH is closed, no reports are sent.
+- Daily picks are a momentum/volume screen, not investment advice or a guarantee of returns. The pre-open/next-day probabilities are statistical summaries of recent samples.
+- `quantity` is stored in the local `config.json`; there is no cost-basis field, so the close report shows today's mark-to-market P&L, not cumulative P&L.
+
+## License
+
+MIT

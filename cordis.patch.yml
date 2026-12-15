@@ -1,0 +1,8 @@
+- insert:
+    - id: dsh-stock-monitor
+      name: dsh-stock-monitor
+      config:
+        homeDir: ''
+        enableScheduler: true
+        tickIntervalSeconds: 60
+        commandIntervalSeconds: 60

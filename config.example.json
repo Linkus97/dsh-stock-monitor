@@ -1,0 +1,337 @@
+{
+  "timezone": "Asia/Shanghai",
+  "schedule": {
+    "preopen": "09:26",
+    "morning": [
+      "09:30",
+      "11:30"
+    ],
+    "afternoon": [
+      "13:00",
+      "15:00"
+    ],
+    "close": "15:06",
+    "closeWindowEnd": "15:40",
+    "aiWindow": [
+      "15:00",
+      "16:30"
+    ],
+    "pollMinutes": 10
+  },
+  "thresholds": {
+    "indexAlertPct": 0.35,
+    "indexRapidPct": 0.25,
+    "stockAlertPct": 1.5,
+    "stockRapidPct": 0.8,
+    "sectorAlertPct": 1,
+    "sectorRapidPct": 0.7,
+    "breadthShiftPct": 8,
+    "volumeSpikeRatio": 1.7,
+    "minPushGapMinutes": 9,
+    "newsCriticalWindowMinutes": 45
+  },
+  "qq": {
+    "bridgeUrl": "http://127.0.0.1:3100",
+    "consoleTokenFile": "C:\\Users\\YOUR_USER\\surfcore\\state\\console-token",
+    "notifyPath": "/api/notify/owner",
+    "groupSendPath": "/api/test-send",
+    "groups": [],
+    "maxChars": 3800
+  },
+  "commands": {
+    "surfcoreStateFile": "C:\\Users\\YOUR_USER\\surfcore\\state\\social-v2.json",
+    "conversationKey": "private:1000000000",
+    "ownerQQ": "1000000000"
+  },
+  "indices": [
+    {
+      "key": "sh",
+      "name": "上证指数",
+      "secid": "1.000001",
+      "code": "000001",
+      "fqt": 0
+    },
+    {
+      "key": "sz",
+      "name": "深证成指",
+      "secid": "0.399001",
+      "code": "399001",
+      "fqt": 0
+    },
+    {
+      "key": "cyb",
+      "name": "创业板指",
+      "secid": "0.399006",
+      "code": "399006",
+      "fqt": 0
+    },
+    {
+      "key": "kc50",
+      "name": "科创50",
+      "secid": "1.000688",
+      "code": "000688",
+      "fqt": 0
+    },
+    {
+      "key": "hs300",
+      "name": "沪深300",
+      "secid": "1.000300",
+      "code": "000300",
+      "fqt": 0
+    },
+    {
+      "key": "zz1000",
+      "name": "中证1000",
+      "secid": "1.000852",
+      "code": "000852",
+      "fqt": 0
+    },
+    {
+      "key": "bz50",
+      "name": "北证50",
+      "secid": "0.899050",
+      "code": "899050",
+      "fqt": 0
+    }
+  ],
+  "globalIndices": [
+    {
+      "key": "hsi",
+      "name": "恒生指数",
+      "secid": "100.HSI"
+    },
+    {
+      "key": "hstech",
+      "name": "恒生科技",
+      "secid": "124.HSTECH"
+    },
+    {
+      "key": "hcei",
+      "name": "国企指数",
+      "secid": "100.HSCEI"
+    },
+    {
+      "key": "n225",
+      "name": "日经225",
+      "secid": "100.N225"
+    },
+    {
+      "key": "dji",
+      "name": "道琼斯",
+      "secid": "100.DJIA"
+    },
+    {
+      "key": "ixic",
+      "name": "纳斯达克",
+      "secid": "100.NDX"
+    },
+    {
+      "key": "spx",
+      "name": "标普500",
+      "secid": "100.SPX"
+    },
+    {
+      "key": "sx5e",
+      "name": "欧洲斯托克50",
+      "secid": "100.SX5E"
+    }
+  ],
+  "sectors": [
+    {
+      "key": "semi",
+      "name": "半导体",
+      "secid": "90.BK1036"
+    },
+    {
+      "key": "ai",
+      "name": "AI算力",
+      "secid": "90.BK1134"
+    },
+    {
+      "key": "robot",
+      "name": "机器人",
+      "secid": "90.BK1408"
+    },
+    {
+      "key": "newenergy",
+      "name": "新能源",
+      "secid": "90.BK0493"
+    },
+    {
+      "key": "consumer",
+      "name": "消费",
+      "secid": "90.BK0438"
+    },
+    {
+      "key": "pharma",
+      "name": "医药",
+      "secid": "90.BK1216"
+    },
+    {
+      "key": "bank",
+      "name": "银行",
+      "secid": "90.BK0475"
+    },
+    {
+      "key": "securities",
+      "name": "证券",
+      "secid": "90.BK0473"
+    },
+    {
+      "key": "insurance",
+      "name": "保险",
+      "secid": "90.BK0474"
+    }
+  ],
+  "stocks": [],
+  "picks": {
+    "boards": {
+      "main": true,
+      "chinext": false,
+      "star": false
+    },
+    "count": 3,
+    "maxAgeDays": 7,
+    "minMarketCap": 3000000000,
+    "maxMarketCap": 150000000000,
+    "minAmount": 100000000,
+    "minPrice": 2,
+    "minTurnover": 0.8,
+    "maxTurnover": 30,
+    "maxRsi": 80,
+    "maxRoc5": 20,
+    "maxRoc20": 60,
+    "maxAboveMa20Pct": 30,
+    "candidatePerList": 15,
+    "maxKlineFetch": 60,
+    "listPages": {
+      "changepercent": 6,
+      "turnoverratio": 4,
+      "amount": 3
+    },
+    "sinaNode": "hs_a",
+    "sinaBase": "https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHQNodeData"
+  },
+  "news": {
+    "sinaUrl": "https://zhibo.sina.com.cn/api/zhibo/feed?page=1&page_size=50&zhibo_id=152&tag_id=0&dire=f&dpc=1",
+    "hours": 24,
+    "maxItems": 3,
+    "criticalKeywords": [
+      "降准",
+      "降息",
+      "LPR",
+      "中国人民银行",
+      "中国央行",
+      "证监会",
+      "国常会",
+      "国务院",
+      "美联储",
+      "关税",
+      "出口管制",
+      "暂停交易",
+      "加息",
+      "非农",
+      "CPI",
+      "PMI",
+      "外汇",
+      "汇率",
+      "险资",
+      "养老金"
+    ],
+    "triggerKeywords": [
+      "降准",
+      "降息",
+      "LPR",
+      "中国人民银行",
+      "中国央行",
+      "证监会",
+      "国常会",
+      "国务院",
+      "美联储",
+      "关税",
+      "出口管制",
+      "暂停交易",
+      "加息",
+      "非农",
+      "CPI",
+      "PMI"
+    ],
+    "stockActionKeywords": [
+      "停牌",
+      "复牌",
+      "退市",
+      "立案",
+      "重大合同",
+      "业绩预增",
+      "业绩预减",
+      "预亏",
+      "回购",
+      "增持",
+      "减持",
+      "重组",
+      "并购",
+      "中标",
+      "订单",
+      "分派",
+      "分红",
+      "配股",
+      "定增"
+    ],
+    "topicKeywords": [
+      "A股",
+      "沪指",
+      "深成指",
+      "创业板",
+      "科创板",
+      "北交所",
+      "港股",
+      "恒生",
+      "美股",
+      "纳斯达克",
+      "道指",
+      "标普",
+      "半导体",
+      "芯片",
+      "算力",
+      "AI",
+      "人工智能",
+      "机器人",
+      "新能源",
+      "光伏",
+      "电池",
+      "储能",
+      "消费",
+      "食品饮料",
+      "白酒",
+      "医药",
+      "创新药",
+      "银行",
+      "证券",
+      "保险",
+      "券商",
+      "ETF",
+      "北向",
+      "两融"
+    ],
+    "coreKeywords": [
+      "A股",
+      "沪指",
+      "上证",
+      "深成指",
+      "深证成指",
+      "创业板",
+      "科创板",
+      "北交所",
+      "港股",
+      "恒生",
+      "涨停",
+      "跌停",
+      "北向",
+      "两融",
+      "ETF",
+      "板块",
+      "题材"
+    ],
+    "extraKeywords": []
+  }
+}
