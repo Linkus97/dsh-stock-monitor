@@ -1,5 +1,14 @@
 # dsh-stock-monitor
 
+[English](README.md) | 中文
+
+[![Release](https://img.shields.io/github/v/release/Linkus97/dsh-stock-monitor?label=release)](https://github.com/Linkus97/dsh-stock-monitor/releases)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+<p align="center">
+  <img src="icon.svg" width="96" alt="A股盯盘插件图标">
+</p>
+
 DeepSeek Harness（DSH）用的 A 股盯盘插件。它运行在 DSH Host 内，定时生成盘前、盘中、收盘报告，收盘后筛选关注个股，并通过本机 SurfCore 桥接把报告发到 QQ。
 
 ## 功能
@@ -30,7 +39,7 @@ DeepSeek Harness（DSH）用的 A 股盯盘插件。它运行在 DSH Host 内，
 dsh plugin add github:Linkus97/dsh-stock-monitor
 ```
 
-也可以在插件页 / 插件市场里用仓库地址安装。
+当这个仓库被收录进 [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 社区索引后，也可以从 DSH 的插件市场安装。收录元数据已按市场格式放在 [marketplace/Linkus97__dsh-stock-monitor.yml](marketplace/Linkus97__dsh-stock-monitor.yml)。
 
 首次启用时，插件会创建：
 
@@ -117,6 +126,12 @@ Unregister-ScheduledTask -TaskName DSH-StockMonitor -Confirm:$false -ErrorAction
 Unregister-ScheduledTask -TaskName DSH-StockCommands -Confirm:$false -ErrorAction SilentlyContinue
 ```
 
+## 运行方式和权限
+
+- 启用期间，插件每 60 秒会启动本地 Node 子进程（`monitor.mjs tick` 和 `commands.mjs`）；`stock_monitor_status` 和 `stock_monitor_picks` 工具也会按需启动它们。
+- 它会读写数据目录下的 `config.json`、`data/`、`out/` 和 `logs/`，读取配置的 SurfCore 令牌文件和 `social-v2.json` 状态，通过 HTTPS 请求东方财富/新浪行情，并调用本机 SurfCore 桥接。没有遥测或其他外发上报。
+- 插件本身不调用大模型；可选的 AI 深度复盘是另一个独立的 DSH 定时任务。
+
 ## 可选的 AI 深度复盘
 
 本插件只定时运行监控、每日选股和 QQ 指令监听，不会创建 15:10 的 AI 深度复盘任务。如果你需要，可以自己建一个 DSH 定时任务：把 `STOCK_MONITOR_HOME` 指向本插件的数据目录运行 `monitor.mjs ai-brief`，再让 agent 读取 `out/ai-input.md` 生成复盘并发送。原来的独立版 AI 复盘任务指向的是独立版数据目录，不是本插件的目录。
@@ -132,3 +147,5 @@ Unregister-ScheduledTask -TaskName DSH-StockCommands -Confirm:$false -ErrorActio
 ## 许可证
 
 MIT
+
+版本记录见 [CHANGELOG.md](CHANGELOG.md)。

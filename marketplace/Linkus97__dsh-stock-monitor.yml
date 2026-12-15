@@ -1,0 +1,8 @@
+url: https://github.com/Linkus97/dsh-stock-monitor
+name: Linkus97/dsh-stock-monitor
+category: notify
+description:
+  en: A-share stock monitor that sends scheduled pre-open, intraday and close reports, daily watchlist picks and holding P&L through a local SurfCore QQ bridge, and accepts owner commands to manage positions and costs.
+  zh: 通过本机 SurfCore QQ 桥接推送 A 股盘前、盘中、收盘报告、每日关注个股精选和持仓盈亏，并支持主人用 QQ 指令增减持仓、设置数量和成本。
+icon: https://raw.githubusercontent.com/Linkus97/dsh-stock-monitor/main/icon.png
+tarball: https://github.com/Linkus97/dsh-stock-monitor/releases/download/v1.2.0/dsh-stock-monitor-1.2.0.tgz

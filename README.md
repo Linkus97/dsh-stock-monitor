@@ -1,5 +1,14 @@
 # dsh-stock-monitor
 
+English | [中文](README.zh.md)
+
+[![Release](https://img.shields.io/github/v/release/Linkus97/dsh-stock-monitor?label=release)](https://github.com/Linkus97/dsh-stock-monitor/releases)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+<p align="center">
+  <img src="icon.svg" width="96" alt="A-share stock monitor icon">
+</p>
+
 An A-share market monitor for DeepSeek Harness (DSH). It runs inside the DSH Host, prepares scheduled pre-open, intraday and close reports, picks up to three watchlist stocks after the close, and sends reports to QQ through a local SurfCore bridge.
 
 ## Features
@@ -30,7 +39,7 @@ Install the GitHub source with DSH's plugin manager:
 dsh plugin add github:Linkus97/dsh-stock-monitor
 ```
 
-You can also install it from the Plugins page / Plugin Market using the repository URL.
+Once this repository is included in the [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) community index, it can also be installed from DSH's plugin market. The listing metadata is prepared in [marketplace/Linkus97__dsh-stock-monitor.yml](marketplace/Linkus97__dsh-stock-monitor.yml).
 
 When the plugin is enabled for the first time, it creates:
 
@@ -117,6 +126,12 @@ Unregister-ScheduledTask -TaskName DSH-StockMonitor -Confirm:$false -ErrorAction
 Unregister-ScheduledTask -TaskName DSH-StockCommands -Confirm:$false -ErrorAction SilentlyContinue
 ```
 
+## Runtime and permissions
+
+- While enabled, the plugin launches local Node child processes every 60 seconds (`monitor.mjs tick` and `commands.mjs`). The `stock_monitor_status` and `stock_monitor_picks` tools also launch them on demand.
+- It reads and writes `config.json`, `data/`, `out/` and `logs/` under the data directory, reads the configured SurfCore token file and `social-v2.json` state, and calls Eastmoney/Sina over HTTPS plus the local SurfCore bridge. It has no telemetry or other outbound reporting.
+- It does not call an LLM itself; the optional AI deep-review task is a separate DSH schedule.
+
 ## Optional AI deep review
 
 This plugin schedules the monitor, daily picker and QQ command watcher. It does not create the optional 15:10 AI deep-review session. If you want that, create a DSH schedule that runs `monitor.mjs ai-brief` with `STOCK_MONITOR_HOME` set to this plugin's data directory, then asks the agent to read `out/ai-input.md` and send a review. A standalone AI-review schedule points at the standalone data directory, not this plugin's.
@@ -132,3 +147,5 @@ This plugin schedules the monitor, daily picker and QQ command watcher. It does 
 ## License
 
 MIT
+
+See [CHANGELOG.md](CHANGELOG.md) for release notes.

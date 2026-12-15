@@ -1,7 +1,7 @@
 {
   "name": "dsh-stock-monitor",
   "version": "1.2.0",
-  "description": "A-share stock monitor with scheduled pre-open, intraday and close reports, QQ push through a local SurfCore bridge, daily watchlist picks, and daily and cumulative holding P&L.",
+  "description": "A-share stock monitor with scheduled pre-open, intraday and close reports, QQ push through a local SurfCore bridge, daily watchlist picks, daily and cumulative holding P&L, and owner position commands.",
   "type": "module",
   "main": "./index.js",
   "exports": {
@@ -22,6 +22,8 @@
     "icon.png",
     "README.md",
     "README.zh.md",
+    "CHANGELOG.md",
+    "marketplace",
     "LICENSE"
   ],
   "icon": "icon.svg",
