@@ -111,6 +111,10 @@ Unregister-ScheduledTask -TaskName DSH-StockMonitor -Confirm:$false -ErrorAction
 Unregister-ScheduledTask -TaskName DSH-StockCommands -Confirm:$false -ErrorAction SilentlyContinue
 ```
 
+## 可选的 AI 深度复盘
+
+本插件只定时运行监控、每日选股和 QQ 指令监听，不会创建 15:10 的 AI 深度复盘任务。如果你需要，可以自己建一个 DSH 定时任务：把 `STOCK_MONITOR_HOME` 指向本插件的数据目录运行 `monitor.mjs ai-brief`，再让 agent 读取 `out/ai-input.md` 生成复盘并发送。原来的独立版 AI 复盘任务指向的是独立版数据目录，不是本插件的目录。
+
 ## 数据与限制
 
 - 行情和日K来自东方财富、新浪的公开接口。报告可能包含持仓和持仓数量，请谨慎配置 QQ 接收方。

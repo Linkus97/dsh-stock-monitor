@@ -111,6 +111,10 @@ Unregister-ScheduledTask -TaskName DSH-StockMonitor -Confirm:$false -ErrorAction
 Unregister-ScheduledTask -TaskName DSH-StockCommands -Confirm:$false -ErrorAction SilentlyContinue
 ```
 
+## Optional AI deep review
+
+This plugin schedules the monitor, daily picker and QQ command watcher. It does not create the optional 15:10 AI deep-review session. If you want that, create a DSH schedule that runs `monitor.mjs ai-brief` with `STOCK_MONITOR_HOME` set to this plugin's data directory, then asks the agent to read `out/ai-input.md` and send a review. A standalone AI-review schedule points at the standalone data directory, not this plugin's.
+
 ## Data and limitations
 
 - Quotes and daily candles are fetched from Eastmoney and Sina public endpoints. Reports may contain holdings and share quantities; configure QQ recipients carefully.
