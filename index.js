@@ -162,14 +162,14 @@ const picksTool = (home, children) => ({
 const manageTool = (home) => ({
   name: 'stock_monitor_manage',
   description:
-    'Add or update a stock in the local stock monitor. Use action "watch" to add it to the watchlist, or "holding" with a share quantity to add/update a holding. Stock may be an A-share name or a 6-digit code; quantity is in shares.',
+    'Add or update a stock in the local stock monitor. Use action "watch" to add it to the watchlist, "holding" with an optional share quantity to add/update a holding, or "cost" to set the average cost per share for an existing holding. Stock may be an A-share name or a 6-digit code; quantity is in shares and cost is in yuan per share.',
   parameters: {
     type: 'object',
     properties: {
       action: {
         type: 'string',
-        enum: ['watch', 'holding'],
-        description: 'watch adds to the watchlist; holding adds it as a holding and optionally sets shares.',
+        enum: ['watch', 'holding', 'cost'],
+        description: 'watch adds to the watchlist; holding adds it as a holding and optionally sets shares; cost sets the average cost of an existing holding.',
       },
       stock: {
         type: 'string',
@@ -179,6 +179,11 @@ const manageTool = (home) => ({
         type: 'integer',
         minimum: 1,
         description: 'Number of shares for a holding. Optional; omit to add a holding without a quantity.',
+      },
+      cost: {
+        type: 'number',
+        minimum: 0.0001,
+        description: 'Average cost per share in yuan (required for action "cost").',
       },
     },
     required: ['action', 'stock'],
@@ -197,9 +202,18 @@ const manageTool = (home) => ({
     const config = readJson(configFile);
     const stock = await resolveStock(args.stock);
     if (stock.error) throw new Error(stock.error);
+    if (args.action === 'cost' && !(Number(args.cost) > 0)) {
+      throw new Error('cost must be a positive number (yuan per share) for action "cost"');
+    }
     const command =
       args.action === 'watch'
         ? { action: 'add_watch', query: args.stock }
+        : args.action === 'cost'
+          ? {
+              action: 'set_cost',
+              query: args.stock,
+              cost: args.cost === undefined ? NaN : Number(args.cost),
+            }
         : {
             action: 'set_holding',
             query: args.stock,

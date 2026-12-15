@@ -6,9 +6,9 @@ An A-share market monitor for DeepSeek Harness (DSH). It runs inside the DSH Hos
 
 - **Pre-open** at 09:26 on trading days: index quotes, holdings, watchlist picks, technical signals and next-day probabilities.
 - **Intraday** threshold-based alerts, checked about every 10 minutes.
-- **Close** at 15:06: close report, daily watchlist picks (main board by default; ChiNext and STAR Market are optional), and **holding P&L for the day** when share quantities are set.
+- **Close** at 15:06: close report, daily watchlist picks (main board by default; ChiNext and STAR Market are optional), and **holding P&L** — daily P&L when share quantities are set, plus cumulative P&L when average cost is set.
 - **QQ delivery**: reports go to the owner's private chat and configured groups through SurfCore.
-- **QQ commands** from the owner's private chat: add watchlist stocks, add/change holdings, set share quantities.
+- **QQ commands** from the owner's private chat: add watchlist stocks, add/change holdings, set share quantities and average costs.
 - **Agent tools**: `stock_monitor_status`, `stock_monitor_manage`, `stock_monitor_picks`.
 
 The plugin schedules itself while DSH is running. It does not install or use Windows Task Scheduler.
@@ -46,7 +46,7 @@ Edit `~/.dsh/stock-monitor/config.json` before expecting QQ delivery. At minimum
 
 - `qq.bridgeUrl`, `qq.consoleTokenFile`, and `qq.groups`
 - `commands.surfcoreStateFile`, `commands.ownerQQ`, and `commands.conversationKey`
-- `stocks` (or add them with QQ commands or the `stock_monitor_manage` tool)
+- `stocks` (or add them with QQ commands or the `stock_monitor_manage` tool). A holding may include `quantity` (shares) and `cost` (average cost per share).
 
 The background check re-reads this file on every run, so config edits take effect without restarting DSH. See [config.example.json](config.example.json) for all fields.
 
@@ -66,15 +66,17 @@ The monitor sends the owner's private messages to SurfCore's owner notification 
 Owner QQ commands (private chat, one command per line):
 
 ```text
-关注 台基股份
-关注 300046
-持仓 兆易创新 500股
+关注 宁德时代
+关注 300750
+持仓 贵州茅台 500股
 持仓 600519 100股
-持仓数量 603986 800
-持仓数量 兆易创新 800股
+持仓数量 600519 800
+持仓数量 贵州茅台 800股
+成本 600519 1500.25
+持仓成本 贵州茅台 1500.25
 ```
 
-`1手` is converted to 100 shares. A holding can be added without a quantity; daily P&L is only calculated for holdings that have a quantity.
+`1手` is converted to 100 shares. A holding can be added without a quantity; daily P&L needs `quantity`, and cumulative P&L also needs `cost`.
 
 The plugin records its command cursor in `data/commands-state.json`, so old chat history is not replayed.
 
@@ -97,7 +99,7 @@ Beijing Stock Exchange, ST/delisting names, limit-up/limit-down stocks and N/C n
 | Tool | Use |
 | --- | --- |
 | `stock_monitor_status` | Build the current snapshot as text without sending QQ |
-| `stock_monitor_manage` | Add a watchlist stock or add/update a holding and its quantity |
+| `stock_monitor_manage` | Add a watchlist stock, add/update a holding and its quantity, or set an existing holding's average cost |
 | `stock_monitor_picks` | Re-run the daily picker now |
 
 ## Stop or remove
@@ -120,7 +122,7 @@ This plugin schedules the monitor, daily picker and QQ command watcher. It does 
 - Quotes and daily candles are fetched from Eastmoney and Sina public endpoints. Reports may contain holdings and share quantities; configure QQ recipients carefully.
 - The scheduler only runs while DSH is running. If DSH is closed, no reports are sent.
 - Daily picks are a momentum/volume screen, not investment advice or a guarantee of returns. The pre-open/next-day probabilities are statistical summaries of recent samples.
-- `quantity` is stored in the local `config.json`; there is no cost-basis field, so the close report shows today's mark-to-market P&L, not cumulative P&L.
+- `quantity` and optional `cost` are stored in the local `config.json`. The close report shows today's mark-to-market P&L, and cumulative P&L against the configured average cost. Both exclude fees, and cumulative P&L does not account for realized gains or later trades outside the configured cost basis.
 
 ## License
 

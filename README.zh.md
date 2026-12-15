@@ -6,9 +6,9 @@ DeepSeek Harness（DSH）用的 A 股盯盘插件。它运行在 DSH Host 内，
 
 - **盘前 09:26**（交易日）：指数、持仓、关注个股、技术信号和次日概率。
 - **盘中异动**：阈值触发推送，约每 10 分钟检查一次。
-- **收盘 15:06**：收盘总结、每日关注个股精选（默认主板，可开启创业板/科创板）、以及设置了持仓数量后的**持仓今日盈亏**。
+- **收盘 15:06**：收盘总结、每日关注个股精选（默认主板，可开启创业板/科创板）；设置了持仓数量后显示**持仓今日盈亏**，设置了平均成本后还显示**持仓累计盈亏**。
 - **QQ 推送**：报告发送到主人私聊和配置的群，走 SurfCore。
-- **QQ 指令**：主人在私聊里添加关注、添加/更新持仓、设置持仓数量。
+- **QQ 指令**：主人在私聊里添加关注、添加/更新持仓、设置持仓数量和平均成本。
 - **Agent 工具**：`stock_monitor_status`、`stock_monitor_manage`、`stock_monitor_picks`。
 
 插件自己定时，不依赖 Windows 计划任务。只有 DSH 在运行时才会检查。
@@ -46,7 +46,7 @@ dsh plugin add github:Linkus97/dsh-stock-monitor
 
 - `qq.bridgeUrl`、`qq.consoleTokenFile`、`qq.groups`
 - `commands.surfcoreStateFile`、`commands.ownerQQ`、`commands.conversationKey`
-- `stocks`（或之后用 QQ 指令 / `stock_monitor_manage` 工具添加）
+- `stocks`（或之后用 QQ 指令 / `stock_monitor_manage` 工具添加）；持仓可以填 `quantity`（股）和 `cost`（每股平均成本）
 
 后台检查每轮都会重新读取配置，改完后一般不用重启 DSH。完整字段见 [config.example.json](config.example.json)。
 
@@ -66,15 +66,17 @@ dsh plugin add github:Linkus97/dsh-stock-monitor
 主人私聊指令（一行一条）：
 
 ```text
-关注 台基股份
-关注 300046
-持仓 兆易创新 500股
+关注 宁德时代
+关注 300750
+持仓 贵州茅台 500股
 持仓 600519 100股
-持仓数量 603986 800
-持仓数量 兆易创新 800股
+持仓数量 600519 800
+持仓数量 贵州茅台 800股
+成本 600519 1500.25
+持仓成本 贵州茅台 1500.25
 ```
 
-`1手` 会按 100 股换算。持仓可以先不填数量；只有填了数量的持仓才会计算今日盈亏。
+`1手` 会按 100 股换算。持仓可以先不填数量；今日盈亏需要 `quantity`，累计盈亏还需要 `cost`。
 
 指令游标保存在 `data/commands-state.json`，不会回放旧聊天记录。
 
@@ -97,7 +99,7 @@ dsh plugin add github:Linkus97/dsh-stock-monitor
 | 工具 | 用途 |
 | --- | --- |
 | `stock_monitor_status` | 生成当前快照文本，不发 QQ |
-| `stock_monitor_manage` | 添加关注，或添加/更新持仓及数量 |
+| `stock_monitor_manage` | 添加关注，添加/更新持仓及数量，或给已有持仓设置平均成本 |
 | `stock_monitor_picks` | 立即重新运行每日选股 |
 
 ## 停止 / 卸载
@@ -120,7 +122,7 @@ Unregister-ScheduledTask -TaskName DSH-StockCommands -Confirm:$false -ErrorActio
 - 行情和日K来自东方财富、新浪的公开接口。报告可能包含持仓和持仓数量，请谨慎配置 QQ 接收方。
 - 只有 DSH 运行时定时器才会工作；DSH 关闭时不会推送。
 - 每日精选是基于量价/趋势的筛选，不构成投资建议，也不保证收益；盘前/次日概率只是近期样本的统计摘要。
-- 持仓数量保存在本地 `config.json`；没有成本价字段，因此收盘报告只显示今日浮动盈亏，不是累计盈亏。
+- 持仓数量和可选成本保存在本地 `config.json`。收盘报告会显示今日浮动盈亏，以及在设置平均成本后的累计盈亏；两者都不含手续费，累计盈亏也不包含已实现收益或之后在配置以外的交易。
 
 ## 许可证
 
