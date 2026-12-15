@@ -8,7 +8,7 @@ An A-share market monitor for DeepSeek Harness (DSH). It runs inside the DSH Hos
 - **Intraday** threshold-based alerts, checked about every 10 minutes.
 - **Close** at 15:06: close report, daily watchlist picks (main board by default; ChiNext and STAR Market are optional), and **holding P&L** — daily P&L when share quantities are set, plus cumulative P&L when average cost is set.
 - **QQ delivery**: reports go to the owner's private chat and configured groups through SurfCore.
-- **QQ commands** from the owner's private chat: add watchlist stocks, add/change holdings, set share quantities and average costs.
+- **QQ commands** from the owner's private chat: add watchlist stocks, add or reduce holdings, set share quantities and average costs.
 - **Agent tools**: `stock_monitor_status`, `stock_monitor_manage`, `stock_monitor_picks`.
 
 The plugin schedules itself while DSH is running. It does not install or use Windows Task Scheduler.
@@ -74,9 +74,13 @@ Owner QQ commands (private chat, one command per line):
 持仓数量 贵州茅台 800股
 成本 600519 1500.25
 持仓成本 贵州茅台 1500.25
+增加持仓 600519 100股 成本价 1500.25
+减少持仓 600519 100股
 ```
 
 `1手` is converted to 100 shares. A holding can be added without a quantity; daily P&L needs `quantity`, and cumulative P&L also needs `cost`.
+
+`增加持仓` adds the given shares and updates the average cost by share-weighted averaging; it requires both a quantity and a cost price. `减少持仓` reduces the quantity and leaves the average cost unchanged; reducing to zero removes the holding from the list. Realized P&L is not tracked.
 
 The plugin records its command cursor in `data/commands-state.json`, so old chat history is not replayed.
 
@@ -123,6 +127,7 @@ This plugin schedules the monitor, daily picker and QQ command watcher. It does 
 - The scheduler only runs while DSH is running. If DSH is closed, no reports are sent.
 - Daily picks are a momentum/volume screen, not investment advice or a guarantee of returns. The pre-open/next-day probabilities are statistical summaries of recent samples.
 - `quantity` and optional `cost` are stored in the local `config.json`. The close report shows today's mark-to-market P&L, and cumulative P&L against the configured average cost. Both exclude fees, and cumulative P&L does not account for realized gains or later trades outside the configured cost basis.
+- `减少持仓` to zero removes the stock entry; add it to the watchlist separately if you still want to track it.
 
 ## License
 

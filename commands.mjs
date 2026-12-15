@@ -138,7 +138,7 @@ async function processNewCommands({ dryRun = false } = {}) {
     const replies = [];
     if (commands.length) {
       for (const command of commands) {
-        if (command.action === 'ask_quantity' || command.action === 'ask_cost') {
+        if (String(command.action).startsWith('ask_')) {
           const res = applyStockCommand(config, command, null);
           if (res.reply) replies.push(res.reply);
           continue;

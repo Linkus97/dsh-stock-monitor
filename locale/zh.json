@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "A股盯盘与 QQ 推送",
-    "description": "在 DSH 内自动盯 A 股：交易日 09:26 盘前推演、盘中阈值触发检查（约每 10 分钟）、15:06 收盘总结（含持仓今日盈亏、设置平均成本后的累计盈亏和次日概率），收盘后按配置板块筛选关注个股（默认主板，可选创业板/科创板）。报告通过本机 SurfCore QQ 桥接发到主人私聊和白名单群；主人可在 QQ 私聊发指令添加关注、持仓、持仓数量和平均成本。另提供 stock_monitor_status、stock_monitor_manage、stock_monitor_picks 三个工具。首次启用会在 ~/.dsh/stock-monitor 生成 config.json，需要填写 SurfCore 路径、主人 QQ 和群号；需要访问东方财富/新浪行情。关闭插件或把 enableScheduler 设为 false 可停止后台推送。"
+    "description": "在 DSH 内自动盯 A 股：交易日 09:26 盘前推演、盘中阈值触发检查（约每 10 分钟）、15:06 收盘总结（含持仓今日盈亏、设置平均成本后的累计盈亏和次日概率），收盘后按配置板块筛选关注个股（默认主板，可选创业板/科创板）。报告通过本机 SurfCore QQ 桥接发到主人私聊和白名单群；主人可在 QQ 私聊发指令添加关注、增加或减少持仓、设置持仓数量和平均成本。另提供 stock_monitor_status、stock_monitor_manage、stock_monitor_picks 三个工具。首次启用会在 ~/.dsh/stock-monitor 生成 config.json，需要填写 SurfCore 路径、主人 QQ 和群号；需要访问东方财富/新浪行情。关闭插件或把 enableScheduler 设为 false 可停止后台推送。"
   }
 }
