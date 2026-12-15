@@ -3,13 +3,17 @@
 [English](README.md) | 中文
 
 [![Release](https://img.shields.io/github/v/release/Linkus97/dsh-stock-monitor?label=release)](https://github.com/Linkus97/dsh-stock-monitor/releases)
+[![CI](https://github.com/Linkus97/dsh-stock-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/Linkus97/dsh-stock-monitor/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![DSH Host plugin](https://img.shields.io/badge/DSH-Host%20plugin-4f46e5)](https://github.com/deepseek-ai/deepseek-harness)
 
 <p align="center">
   <img src="icon.svg" width="96" alt="A股盯盘插件图标">
 </p>
 
 DeepSeek Harness（DSH）用的 A 股盯盘插件。它运行在 DSH Host 内，定时生成盘前、盘中、收盘报告，收盘后筛选关注个股，并通过本机 SurfCore 桥接把报告发到 QQ。
+
+![功能示意图：A股K线和 QQ 消息气泡](docs/preview.svg)
 
 ## 功能
 
@@ -143,6 +147,17 @@ Unregister-ScheduledTask -TaskName DSH-StockCommands -Confirm:$false -ErrorActio
 - 每日精选是基于量价/趋势的筛选，不构成投资建议，也不保证收益；盘前/次日概率只是近期样本的统计摘要。
 - 持仓数量和可选成本保存在本地 `config.json`。收盘报告会显示今日浮动盈亏，以及在设置平均成本后的累计盈亏；两者都不含手续费，累计盈亏也不包含已实现收益或之后在配置以外的交易。
 - `减少持仓` 减到 0 会移除该股票条目；如果还想继续跟踪，需要另外发“关注”。
+
+## 开发
+
+需要 Node.js 22.19+ 或 24+，没有 npm 依赖，也没有构建步骤。
+
+```sh
+npm test              # 指令、盈亏和包元数据测试
+npm pack --dry-run    # 查看发布包文件清单
+```
+
+贡献和发版流程见 [CONTRIBUTING.md](CONTRIBUTING.md)，安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
 
 ## 许可证
 

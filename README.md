@@ -3,13 +3,17 @@
 English | [中文](README.zh.md)
 
 [![Release](https://img.shields.io/github/v/release/Linkus97/dsh-stock-monitor?label=release)](https://github.com/Linkus97/dsh-stock-monitor/releases)
+[![CI](https://github.com/Linkus97/dsh-stock-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/Linkus97/dsh-stock-monitor/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![DSH Host plugin](https://img.shields.io/badge/DSH-Host%20plugin-4f46e5)](https://github.com/deepseek-ai/deepseek-harness)
 
 <p align="center">
   <img src="icon.svg" width="96" alt="A-share stock monitor icon">
 </p>
 
 An A-share market monitor for DeepSeek Harness (DSH). It runs inside the DSH Host, prepares scheduled pre-open, intraday and close reports, picks up to three watchlist stocks after the close, and sends reports to QQ through a local SurfCore bridge.
+
+![Feature illustration: an A-share candlestick chart and a QQ notification bubble](docs/preview.svg)
 
 ## Features
 
@@ -143,6 +147,17 @@ This plugin schedules the monitor, daily picker and QQ command watcher. It does 
 - Daily picks are a momentum/volume screen, not investment advice or a guarantee of returns. The pre-open/next-day probabilities are statistical summaries of recent samples.
 - `quantity` and optional `cost` are stored in the local `config.json`. The close report shows today's mark-to-market P&L, and cumulative P&L against the configured average cost. Both exclude fees, and cumulative P&L does not account for realized gains or later trades outside the configured cost basis.
 - `减少持仓` to zero removes the stock entry; add it to the watchlist separately if you still want to track it.
+
+## Development
+
+Node.js 22.19+ or 24+ is required. There are no npm dependencies and no build step.
+
+```sh
+npm test              # command, P&L and package-metadata tests
+npm pack --dry-run    # inspect the shipped file list
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution and release checklist and [SECURITY.md](SECURITY.md) for private vulnerability reporting.
 
 ## License
 

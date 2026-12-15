@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.2.1] - 2026-12-16
+
+### Added
+
+- Plugin detail pages for English and Chinese, with a text-free feature illustration.
+- Node test coverage for command parsing, position changes and holding P&L.
+- GitHub Actions CI, contribution/security guides, issue forms and a pull request template.
+
+### Changed
+
+- Standardized README badges, preview image, development instructions and repository metadata.
+
 ## [1.2.0] - 2026-12-16
 
 ### Added
