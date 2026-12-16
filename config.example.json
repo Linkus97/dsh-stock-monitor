@@ -220,15 +220,12 @@
     "maxRoc5": 20,
     "maxRoc20": 60,
     "maxAboveMa20Pct": 30,
-    "candidatePerList": 15,
-    "maxKlineFetch": 60,
-    "listPages": {
-      "changepercent": 6,
-      "turnoverratio": 4,
-      "amount": 3
-    },
+    "maxKlineFetch": 100,
+    "maxListPages": 80,
     "sinaNode": "hs_a",
-    "sinaBase": "https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHQNodeData"
+    "sinaBase": "https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHQNodeData",
+    "reviewHorizonDays": 5,
+    "reviewDays": 20
   },
   "news": {
     "sinaUrl": "https://zhibo.sina.com.cn/api/zhibo/feed?page=1&page_size=50&zhibo_id=152&tag_id=0&dire=f&dpc=1",

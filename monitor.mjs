@@ -29,16 +29,13 @@ import {
   buildAiInput,
   indicesBlock,
   globalsBlock,
-  globalForecastLines,
   breadthBlock,
-  predictionLines,
+  trendLines,
   sectorsBlock,
   stocksBlock,
   holdingsAdviceLines,
   watchAdviceLines,
-  intradaySignalLines,
   keyLines,
-  techLines,
 } from './lib/format.mjs';
 import { runDailyPicks } from './lib/picks.mjs';
 import { sendQQ } from './lib/qq.mjs';
@@ -405,20 +402,10 @@ function printSnapshotSummary(snapshot) {
   );
   console.log(`\n【大盘】\n${indicesBlock(snapshot)}`);
   console.log(`\n【外围市场】\n${globalsBlock(snapshot)}`);
-  const gfl = globalForecastLines(snapshot);
-  if (gfl.length) console.log(`\n【外围信号】\n${gfl.join('\n')}`);
   console.log(`\n【量能】\n${breadthBlock(snapshot)}`);
-  const mode =
-    snapshot.mode === 'preopen' ? 'preopen' : snapshot.mode === 'intraday' ? 'intraday' : 'close';
-  console.log(`\n【预测】\n${predictionLines(snapshot, mode).join('\n')}`);
-  if (snapshot.mode === 'intraday') {
-    const intra = intradaySignalLines(snapshot);
-    if (intra.length) console.log(`\n【1小时】\n${intra.join('\n')}`);
-  }
+  console.log(`\n【技术状态】\n${trendLines(snapshot).join('\n')}`);
   const kl = keyLines(snapshot);
   if (kl.length) console.log(`\n【关键位】\n${kl.join('\n')}`);
-  const tl = techLines(snapshot);
-  if (tl.length) console.log(`\n【技术面】\n${tl.join('\n')}`);
   console.log(`\n【关注板块】\n${sectorsBlock(snapshot)}`);
   const hline = stocksBlock(snapshot, snapshot.mode, { holding: true });
   const wline = stocksBlock(snapshot, snapshot.mode, { holding: false });
@@ -442,7 +429,7 @@ function printUsage() {
   console.log(`用法：
   node monitor.mjs tick                    计划任务入口（按时间自动判断）
   node monitor.mjs snapshot [--mode preopen|intraday|close] [--json]
-  node monitor.mjs preopen [--dry]         手动生成/发送盘前推演
+  node monitor.mjs preopen [--dry]         手动生成/发送盘前报告
   node monitor.mjs close [--dry]           手动生成/发送收盘总结
   node monitor.mjs test-qq                 发送一条 QQ 测试消息
   node monitor.mjs picks                   立即重新筛选每日精选（主板+创业板）
@@ -516,7 +503,7 @@ async function main() {
     const title = 'A股监控测试';
     const body = [
       'A股监控已接通 QQ 推送。',
-      '交易日 9:26 推送盘前推演，盘中约每10分钟检查一次，只在波动放大、涨跌家数明显变化或出现重要消息时提醒，15:06 推送收盘总结与次日预测。',
+      '交易日 9:26 推送盘前报告，盘中约每10分钟检查一次，按涨跌幅档位、急涨急跌和持仓消息提醒，15:06 推送收盘总结、持仓盈亏和每日精选。',
       '这是一条测试消息。',
     ].join('\n');
     const res = await push(config, title, body);

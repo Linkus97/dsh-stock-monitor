@@ -17,7 +17,7 @@ An A-share market monitor for DeepSeek Harness (DSH). It runs inside the DSH Hos
 
 ## Features
 
-- **Pre-open** at 09:26 on trading days: index quotes, holdings, watchlist picks, technical signals and next-day probabilities.
+- **Pre-open** at 09:26 on trading days: index quotes, holdings, watchlist picks and each index's technical state (moving averages, RSI, MACD). No up/down probabilities; see [Why there are no probabilities](#why-there-are-no-probabilities).
 - **Intraday alerts**, checked about every 10 minutes: an index, sector or holding alerts once each time its change on the day reaches a new step, plus fast moves, one-sided market breadth and company news about holdings. Alerts are short, spaced out, capped per day and go to the owner only by default. See [Intraday alert rules](#intraday-alert-rules).
 - **Close** at 15:06: close report, daily watchlist picks (main board by default; ChiNext and STAR Market are optional), and **holding P&L** — daily P&L when share quantities are set, plus cumulative P&L when average cost is set.
 - **QQ delivery**: reports go to the owner's private chat and configured groups through SurfCore.
@@ -32,7 +32,7 @@ The plugin schedules itself while DSH is running. It does not install or use Win
 - A running local SurfCore QQ bridge with:
   - a console token file (for sending messages), and
   - `social-v2.json` state (for reading the owner's QQ commands).
-- Network access to Eastmoney and Sina quote endpoints.
+- Network access to Eastmoney, Sina and Tencent quote endpoints.
 - The groups that should receive messages must also be in SurfCore's own `allow.groups` whitelist.
 
 ## Install
@@ -111,6 +111,35 @@ The plugin records its command cursor in `data/commands-state.json`, so old chat
 
 Beijing Stock Exchange, ST/delisting names, limit-up/limit-down stocks and N/C new listings are always excluded. Run `stock_monitor_picks` or the `picks` command after changing the setting to refresh immediately; otherwise the next close uses it.
 
+## How picks are made and tracked
+
+After the close, the plugin reads the whole market from Sina's quote list, keeps the stocks on the selected boards whose turnover, market cap and turnover rate qualify and that did not hit a daily limit (usually over a thousand main-board stocks), scores them on price, volume and trend, and takes the top 3.
+
+- **Daily candles** are 前复权 (forward-adjusted) candles from Tencent, with Eastmoney as the fallback, cached under `data/kline/`. Each day only today's candle is appended; a stock is downloaded again only when its previous close no longer matches, which happens after dividends and splits. At first the plugin downloads at most `maxKlineFetch` (100 by default) stocks a day, so it covers the whole list after about 10 trading days and then needs only a few dozen requests a day. Until then it picks among the stocks it already has.
+- **Throttling**: these free endpoints throttle by IP. After 8 failed downloads in a row the plugin stops for the day and continues the next day.
+- **Tracking**: each day's picks are recorded in `data/picks-history.json`. Five trading days after a pick, its return from the next day's open to the fifth day's close is compared with the average of all eligible stocks over the same window. Reports show one line such as "精选回顾（近20期共60只，次日开盘买入持有5天）：平均 +0.8%，同期全市场 +0.3%，跑赢 31/60".
+- **Honest expectations**: in a backtest on about 400 main-board stocks over the past year, the score's top 3 beat a random stock by 0.6 percentage points over 5 days on average, but on only 44% of trading days, and the score quintiles returned almost the same. Treat it as a technical screen, not a stock-picking model, and judge it by the tracked numbers.
+
+Settings under `picks`:
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `count` | `3` | Picks per day |
+| `maxKlineFetch` | `100` | Maximum stocks whose candles are downloaded per day |
+| `maxListPages` | `80` | Maximum pages of the quote list (80 stocks a page, by turnover, stopping below `minAmount`) |
+| `reviewHorizonDays` | `5` | Holding days used for tracking |
+| `reviewDays` | `20` | How many recent pick days the tracking line covers |
+
+## Why there are no probabilities
+
+Earlier versions printed numbers such as "次日上涨概率 58%": among the same stock's last ~260 days, the share of days with a similar score that were followed by a rise. A walk-forward check over 24 indices and sectors (2,760 predictions, each using only earlier data) showed:
+
+- it scored worse than simply quoting the historical share of up days (Brier score 0.259 against 0.249; lower is better);
+- days labelled "≥58% up" rose 49.7% of the time the next day and 36.5% of the time over 5 days;
+- days labelled "<42%" actually rose 56% of the time the next day.
+
+Numbers like that give false confidence, so reports now only describe the technical state: where the close sits against MA5/20/60 (均线多头, 均线空头, above or below the 20-day line), RSI, the MACD histogram's sign and the distance from the 20-day line. Trading notes for holdings and watchlist stocks follow the moving-average state and support/resistance levels only.
+
 ## Intraday alert rules
 
 An intraday alert is sent only in the cases below, and each one is short: what fired, the three main indices, market breadth, holdings and today's P&L.
@@ -150,7 +179,7 @@ Tune the rules under `alerts` in `config.json` (set a step or fast-move threshol
 | `minGapMinutes` / `urgentGapMinutes` | `20` / `5` | Minimum time after the previous push for normal and high-priority alerts |
 | `maxPushesPerDay` | `6` | Daily limit for normal alerts; `0` means no limit |
 | `toGroups` | `false` | Also send intraday alerts to the groups in `qq.groups` |
-| `style` | `"compact"` | `"full"` restores the long report with forecasts, key levels and trading notes |
+| `style` | `"compact"` | `"full"` restores the long report with technical state, key levels and trading notes |
 
 When upgrading, an existing `config.json` without `alerts` uses the defaults above. The old `thresholds` settings are no longer used and can be removed.
 
@@ -185,9 +214,9 @@ This plugin schedules the monitor, daily picker and QQ command watcher. It does 
 
 ## Data and limitations
 
-- Quotes and daily candles are fetched from Eastmoney and Sina public endpoints. Reports may contain holdings and share quantities; configure QQ recipients carefully.
+- Quotes come from Eastmoney and Sina public endpoints, and the picker's daily candles from Tencent and Eastmoney. Reports may contain holdings and share quantities; configure QQ recipients carefully.
 - The scheduler only runs while DSH is running. If DSH is closed, no reports are sent.
-- Daily picks are a momentum/volume screen, not investment advice or a guarantee of returns. The pre-open/next-day probabilities are statistical summaries of recent samples.
+- Daily picks are a momentum/volume screen, not investment advice or a guarantee of returns; the tracking line in the reports shows how they actually did. Reports do not give up/down probabilities.
 - `quantity` and optional `cost` are stored in the local `config.json`. The close report shows today's mark-to-market P&L, and cumulative P&L against the configured average cost. Both exclude fees, and cumulative P&L does not account for realized gains or later trades outside the configured cost basis.
 - `减少持仓` to zero removes the stock entry; add it to the watchlist separately if you still want to track it.
 

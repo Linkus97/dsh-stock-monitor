@@ -12,9 +12,20 @@
 - Daily picks no longer raise intraday alerts unless `alerts.includeAutoPicks` is `true`.
 - New `alerts` section in `config.json`; the old `thresholds` settings are no longer read. Existing configs without `alerts` use the new defaults.
 
+- Reports no longer print up/down probabilities. A walk-forward check over 24 indices and sectors showed they scored worse than the historical share of up days, and the confident ones were backwards. Each index and stock now gets a factual technical state (moving-average position, RSI, MACD, distance from the 20-day line), and the trading notes follow that state.
+- The AI review input no longer contains probabilities and tells the reviewer not to infer them.
+- The daily picker scans the whole market (all eligible stocks on the selected boards) instead of the day's top gainers, turnover and amount lists.
+- The picker uses 前复权 daily candles from Tencent, with Eastmoney as the fallback, instead of Sina's unadjusted candles, cached under `data/kline/` and extended daily; a stock is downloaded again only after a dividend or split. Downloads stop after 8 failures in a row.
+- `picks.maxKlineFetch` now defaults to 100; `picks.candidatePerList` and `picks.listPages` are no longer used.
+
+### Added
+
+- Pick tracking: picks are recorded in `data/picks-history.json`, and reports show how they did five trading days later (next-day open to fifth-day close) against the average eligible stock. New settings `picks.reviewHorizonDays`, `picks.reviewDays` and `picks.maxListPages`.
+
 ### Removed
 
 - The 10-minute turnover-spike alert.
+- The 15-minute "next hour" probabilities and the 外围信号 section.
 
 ## [1.2.1] - 2026-12-16
 
