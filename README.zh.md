@@ -21,7 +21,7 @@ DeepSeek Harness（DSH）用的 A 股盯盘插件。它运行在 DSH Host 内，
 - **盘中提醒**：约每 10 分钟检查一次。指数、板块、持仓的涨跌幅每到一个新档位提醒一次，另外提醒急涨急跌、普涨普跌和持仓公司消息；消息很短，有最小间隔和每日上限，默认只发主人私聊。详见[盘中提醒规则](#盘中提醒规则)。
 - **收盘 15:06**：收盘总结、每日关注个股精选（默认主板，可开启创业板/科创板）；设置了持仓数量后显示**持仓今日盈亏**，设置了平均成本后还显示**持仓累计盈亏**。
 - **QQ 推送**：报告发送到主人私聊和配置的群，走 SurfCore。
-- **QQ 指令**：主人在私聊里添加关注、增加/减少持仓、设置持仓数量和平均成本。
+- **QQ 聊天**：主人在私聊里用平常的话问个股（几行行情、技术状态和建议）、关注或取消关注、记录买卖和成本。详见 [QQ 聊天](#qq-聊天)。
 - **Agent 工具**：`stock_monitor_status`、`stock_monitor_manage`、`stock_monitor_picks`。
 
 插件自己定时，不依赖 Windows 计划任务。只有 DSH 在运行时才会检查。
@@ -31,7 +31,7 @@ DeepSeek Harness（DSH）用的 A 股盯盘插件。它运行在 DSH Host 内，
 - DeepSeek Harness `^0.3.0-rc.2`（由运行的 DSH 提供 Node）。
 - 本机正在运行的 SurfCore QQ 桥接，提供：
   - 控制台令牌文件（发消息用）；
-  - `social-v2.json` 状态（读取主人 QQ 指令用）。
+  - `social-v2.json` 状态（读取主人 QQ 私聊用）。
 - 能访问东方财富、新浪、腾讯的行情接口。
 - 接收群必须同时在 SurfCore 的 `allow.groups` 白名单里。
 
@@ -59,7 +59,7 @@ dsh plugin add github:Linkus97/dsh-stock-monitor
 
 - `qq.bridgeUrl`、`qq.consoleTokenFile`、`qq.groups`
 - `commands.surfcoreStateFile`、`commands.ownerQQ`、`commands.conversationKey`
-- `stocks`（或之后用 QQ 指令 / `stock_monitor_manage` 工具添加）；持仓可以填 `quantity`（股）和 `cost`（每股平均成本）
+- `stocks`（或之后在 QQ 里聊天 / 用 `stock_monitor_manage` 工具添加）；持仓可以填 `quantity`（股）和 `cost`（每股平均成本）
 
 后台检查每轮都会重新读取配置，改完后一般不用重启 DSH。完整字段见 [config.example.json](config.example.json)。
 
@@ -68,34 +68,54 @@ dsh plugin add github:Linkus97/dsh-stock-monitor
 | 配置 | 默认 | 说明 |
 | --- | --- | --- |
 | `homeDir` | `~/.dsh/stock-monitor` | `config.json` 和 `data/`、`out/`、`logs/` 所在目录 |
-| `enableScheduler` | `true` | 是否启动内置的监控和 QQ 指令定时器 |
+| `enableScheduler` | `true` | 是否启动内置的监控和 QQ 聊天定时器 |
 | `tickIntervalSeconds` | `60` | 多久启动一次监控检查 |
-| `commandIntervalSeconds` | `60` | 多久启动一次 QQ 指令监听 |
+| `commandIntervalSeconds` | `20` | 多久检查一次 QQ 私聊新消息（最少 10 秒） |
 
 ## QQ 配置
 
 主人私聊走 SurfCore 的主人通知接口，群消息走群发接口；群白名单由 SurfCore 控制。
 
-主人私聊指令（一行一条）：
+聊天用法见下面的 [QQ 聊天](#qq-聊天)。
+
+## QQ 聊天
+
+主人在 QQ 私聊里直接用平常的话说就行，不用记指令格式。插件按规则理解（不调用大模型），每条回复只有几行。
+
+**问个股**：说股票全称、简称或 6 位代码，例如“茅台怎么样”“宁德时代最近咋样？”“600519”“茅台能买吗”。回复大约 4～5 行：
 
 ```text
-关注 宁德时代
-关注 300750
-持仓 贵州茅台 500股
-持仓 600519 100股
-持仓数量 600519 800
-持仓数量 贵州茅台 800股
-成本 600519 1500.25
-持仓成本 贵州茅台 1500.25
-增加持仓 600519 100股 成本价 1500.25
-减少持仓 600519 100股
+贵州茅台(600519) 1514.0 -0.72% 量比0.81 换手0.2%
+技术：均线多头，RSI 59，MACD绿柱，距20日线+1.3%
+建议：偏强，可关注｜回踩 1494.6 不破再考虑关注；跌破 1494.6 放弃，放量站稳 1529.3 再看高
+持仓：300股，成本1500.0，浮盈+4,206.00元（+0.93%）
+公告：12-12 2026年中期权益分派实施公告
 ```
 
-`1手` 会按 100 股换算。持仓可以先不填数量；今日盈亏需要 `quantity`，累计盈亏还需要 `cost`。
+持仓那一行只在这只股票是持仓时出现；最后一行是最近 7 天的公告，没有公告时换成当天提到它的快讯。“建议”和报告里的操作建议是同一套技术面规则，只供参考。
 
-`增加持仓` 会加上对应股数，并按新增股数加权更新平均成本，必须同时给数量和成本价。`减少持仓` 只减数量，平均成本不变；减到 0 会把该持仓从列表移除。目前不记录已实现盈亏。
+**关注 / 取消关注**：“关注一下宁德时代”“帮我盯着比亚迪”“关注茅台和五粮液”；“宁德不用盯了”“取消关注比亚迪”。持仓不会被取消关注，清仓时说“清仓了”就行。
 
-指令游标保存在 `data/commands-state.json`，不会回放旧聊天记录。
+**持仓**：
+
+| 说法 | 结果 |
+| --- | --- |
+| 我买了500股茅台，成本1500 / 茅台又买了2手 1490 | 增加持仓，按股数加权更新平均成本 |
+| 我买了500股茅台 | 追问买入价，直接回“1500”就行（10 分钟内有效，说“算了”取消） |
+| 茅台卖了200股 | 减少持仓，平均成本不变 |
+| 茅台清仓了 | 移出持仓 |
+| 茅台成本改成1480 / 茅台现在300股 | 直接改成本 / 数量 |
+| 我的持仓 / 关注列表 / 股票帮助 | 列出持仓和盈亏 / 关注和今日精选 / 用法 |
+
+数量要带“股”或“手”（1手=100股）；“五百股”这样的中文数字也行。简称对应多只股票时（比如“平安”），会先问是哪一只；自己的持仓和关注优先。跟股票无关的聊天不会回复。
+
+几点说明：
+
+- 股票名称表每周从新浪更新一次，存在 `data/stock-names.json`。
+- 聊天游标和待回答的问题保存在 `data/commands-state.json`，不会回放旧聊天记录。
+- 本机调试可以用 `node commands.mjs --say "茅台怎么样"` 看一句话会怎么被理解；这个命令不发 QQ，也不改配置。
+- 如果 SurfCore 本身也会回复主人私聊，同一条消息可能收到两条回复。
+- 目前不记录已实现盈亏。
 
 ## 每日精选的板块选项
 
@@ -188,7 +208,7 @@ dsh plugin add github:Linkus97/dsh-stock-monitor
 | 工具 | 用途 |
 | --- | --- |
 | `stock_monitor_status` | 生成当前快照文本，不发 QQ |
-| `stock_monitor_manage` | 添加关注，添加/更新持仓及数量，或给已有持仓设置平均成本 |
+| `stock_monitor_manage` | 添加或取消关注，添加/更新持仓及数量，或给已有持仓设置平均成本 |
 | `stock_monitor_picks` | 立即重新运行每日选股 |
 
 ## 停止 / 卸载
@@ -204,13 +224,13 @@ Unregister-ScheduledTask -TaskName DSH-StockCommands -Confirm:$false -ErrorActio
 
 ## 运行方式和权限
 
-- 启用期间，插件每 60 秒会启动本地 Node 子进程（`monitor.mjs tick` 和 `commands.mjs`）；`stock_monitor_status` 和 `stock_monitor_picks` 工具也会按需启动它们。
-- 它会读写数据目录下的 `config.json`、`data/`、`out/` 和 `logs/`，读取配置的 SurfCore 令牌文件和 `social-v2.json` 状态，通过 HTTPS 请求东方财富/新浪行情，并调用本机 SurfCore 桥接。没有遥测或其他外发上报。
+- 启用期间，插件会启动本地 Node 子进程：`monitor.mjs tick` 每 60 秒一次，`commands.mjs` 每 20 秒一次；`stock_monitor_status` 和 `stock_monitor_picks` 工具也会按需启动它们。
+- 它会读写数据目录下的 `config.json`、`data/`、`out/` 和 `logs/`，读取配置的 SurfCore 令牌文件和 `social-v2.json` 状态，通过 HTTPS 请求东方财富/新浪/腾讯行情，并调用本机 SurfCore 桥接。没有遥测或其他外发上报。
 - 插件本身不调用大模型；可选的 AI 深度复盘是另一个独立的 DSH 定时任务。
 
 ## 可选的 AI 深度复盘
 
-本插件只定时运行监控、每日选股和 QQ 指令监听，不会创建 15:10 的 AI 深度复盘任务。如果你需要，可以自己建一个 DSH 定时任务：把 `STOCK_MONITOR_HOME` 指向本插件的数据目录运行 `monitor.mjs ai-brief`，再让 agent 读取 `out/ai-input.md` 生成复盘并发送。原来的独立版 AI 复盘任务指向的是独立版数据目录，不是本插件的目录。
+本插件只定时运行监控、每日选股和 QQ 聊天监听，不会创建 15:10 的 AI 深度复盘任务。如果你需要，可以自己建一个 DSH 定时任务：把 `STOCK_MONITOR_HOME` 指向本插件的数据目录运行 `monitor.mjs ai-brief`，再让 agent 读取 `out/ai-input.md` 生成复盘并发送。原来的独立版 AI 复盘任务指向的是独立版数据目录，不是本插件的目录。
 
 ## 数据与限制
 
@@ -218,7 +238,7 @@ Unregister-ScheduledTask -TaskName DSH-StockCommands -Confirm:$false -ErrorActio
 - 只有 DSH 运行时定时器才会工作；DSH 关闭时不会推送。
 - 每日精选是基于量价/趋势的筛选，不构成投资建议，也不保证收益；实际效果见报告里的“精选回顾”。报告不提供涨跌概率。
 - 持仓数量和可选成本保存在本地 `config.json`。收盘报告会显示今日浮动盈亏，以及在设置平均成本后的累计盈亏；两者都不含手续费，累计盈亏也不包含已实现收益或之后在配置以外的交易。
-- `减少持仓` 减到 0 会移除该股票条目；如果还想继续跟踪，需要另外发“关注”。
+- 卖到 0 股或说“清仓了”会移除该股票条目；如果还想继续跟踪，再说一句“关注 xx”。
 
 ## 开发
 

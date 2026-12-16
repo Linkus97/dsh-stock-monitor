@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCommands, applyStockCommand } from '../lib/commands.mjs';
+import { applyStockCommand } from '../lib/commands.mjs';
 
 const stockA = { name: '测试甲', code: '600000', secid: '1.600000' };
 const stockB = { name: '测试乙', code: '000001', secid: '0.000001' };
@@ -19,38 +19,6 @@ const holdingConfig = (overrides = {}) => ({
       ...overrides,
     },
   ],
-});
-
-test('parses increase, reduce and cost commands', () => {
-  assert.deepEqual(parseCommands('增加持仓 600000 100股 成本价 12.34')[0], {
-    action: 'increase_holding',
-    query: '600000',
-    quantity: 100,
-    cost: 12.34,
-  });
-  assert.deepEqual(parseCommands('加仓 测试甲 1手 成本价 12.34元/股')[0], {
-    action: 'increase_holding',
-    query: '测试甲',
-    quantity: 100,
-    cost: 12.34,
-  });
-  assert.deepEqual(parseCommands('减少持仓 600000 1手')[0], {
-    action: 'decrease_holding',
-    query: '600000',
-    quantity: 100,
-  });
-  assert.deepEqual(parseCommands('成本 600000 12.34')[0], {
-    action: 'set_cost',
-    query: '600000',
-    cost: 12.34,
-  });
-  assert.deepEqual(parseCommands('持仓数量 600000 100股')[0], {
-    action: 'set_holding',
-    query: '600000',
-    quantity: 100,
-  });
-  assert.equal(parseCommands('增加持仓 600000 100股')[0].action, 'ask_increase_holding');
-  assert.equal(parseCommands('减少持仓 600000')[0].action, 'ask_decrease_holding');
 });
 
 test('adds a new holding with quantity and cost', () => {
@@ -94,7 +62,7 @@ test('rejects adding shares when the existing holding has no cost', () => {
   );
   assert.equal(result.changed, false);
   assert.equal(raw.stocks[0].quantity, 200);
-  assert.match(result.reply, /没有成本价/);
+  assert.match(result.reply, /没记成本/);
 });
 
 test('converts a watchlist entry when increasing it as a holding', () => {
@@ -180,5 +148,41 @@ test('sets cost only for existing holdings', () => {
     stockB
   );
   assert.equal(rejected.changed, false);
-  assert.match(rejected.reply, /关注中/);
+  assert.match(rejected.reply, /只是关注/);
+});
+
+test('unwatches a watched stock but keeps holdings', () => {
+  const raw = { stocks: [{ key: 'manual_000001', ...stockB, holding: false }] };
+  let result = applyStockCommand(raw, { action: 'remove_watch' }, stockB);
+  assert.equal(result.changed, true);
+  assert.equal(raw.stocks.length, 0);
+  result = applyStockCommand(raw, { action: 'remove_watch' }, stockB);
+  assert.equal(result.changed, false);
+
+  const held = holdingConfig();
+  result = applyStockCommand(held, { action: 'remove_watch' }, stockA);
+  assert.equal(result.changed, false);
+  assert.match(result.reply, /清仓/);
+  assert.equal(held.stocks.length, 1);
+});
+
+test('clears a holding entirely', () => {
+  const raw = holdingConfig();
+  const result = applyStockCommand(raw, { action: 'clear_holding' }, stockA);
+  assert.equal(result.changed, true);
+  assert.equal(raw.stocks.length, 0);
+  assert.match(result.reply, /200股/);
+  assert.equal(applyStockCommand(raw, { action: 'clear_holding' }, stockA).changed, false);
+});
+
+test('sets quantity and cost together', () => {
+  const raw = { stocks: [{ key: 'manual_000001', ...stockB, holding: false }] };
+  const result = applyStockCommand(raw, { action: 'set_position', quantity: 300, cost: 9.5 }, stockB);
+  assert.equal(result.changed, true);
+  assert.deepEqual(
+    { holding: raw.stocks[0].holding, quantity: raw.stocks[0].quantity, cost: raw.stocks[0].cost },
+    { holding: true, quantity: 300, cost: 9.5 }
+  );
+  assert.equal(applyStockCommand(raw, { action: 'set_position', quantity: 300, cost: 9.5 }, stockB).changed, false);
+  assert.equal(applyStockCommand(raw, { action: 'set_position', quantity: -1, cost: 9.5 }, stockB).changed, false);
 });

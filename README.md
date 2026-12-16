@@ -21,7 +21,7 @@ An A-share market monitor for DeepSeek Harness (DSH). It runs inside the DSH Hos
 - **Intraday alerts**, checked about every 10 minutes: an index, sector or holding alerts once each time its change on the day reaches a new step, plus fast moves, one-sided market breadth and company news about holdings. Alerts are short, spaced out, capped per day and go to the owner only by default. See [Intraday alert rules](#intraday-alert-rules).
 - **Close** at 15:06: close report, daily watchlist picks (main board by default; ChiNext and STAR Market are optional), and **holding P&L** — daily P&L when share quantities are set, plus cumulative P&L when average cost is set.
 - **QQ delivery**: reports go to the owner's private chat and configured groups through SurfCore.
-- **QQ commands** from the owner's private chat: add watchlist stocks, add or reduce holdings, set share quantities and average costs.
+- **QQ chat** in the owner's private chat, in everyday phrasing: ask about a stock (a few lines of quote, technical state and notes), watch or unwatch it, and record buys, sells and costs. See [QQ chat](#qq-chat).
 - **Agent tools**: `stock_monitor_status`, `stock_monitor_manage`, `stock_monitor_picks`.
 
 The plugin schedules itself while DSH is running. It does not install or use Windows Task Scheduler.
@@ -31,7 +31,7 @@ The plugin schedules itself while DSH is running. It does not install or use Win
 - DeepSeek Harness `^0.3.0-rc.2` (the running DSH provides Node).
 - A running local SurfCore QQ bridge with:
   - a console token file (for sending messages), and
-  - `social-v2.json` state (for reading the owner's QQ commands).
+  - `social-v2.json` state (for reading the owner's private QQ messages).
 - Network access to Eastmoney, Sina and Tencent quote endpoints.
 - The groups that should receive messages must also be in SurfCore's own `allow.groups` whitelist.
 
@@ -59,7 +59,7 @@ Edit `~/.dsh/stock-monitor/config.json` before expecting QQ delivery. At minimum
 
 - `qq.bridgeUrl`, `qq.consoleTokenFile`, and `qq.groups`
 - `commands.surfcoreStateFile`, `commands.ownerQQ`, and `commands.conversationKey`
-- `stocks` (or add them with QQ commands or the `stock_monitor_manage` tool). A holding may include `quantity` (shares) and `cost` (average cost per share).
+- `stocks` (or add them later by QQ chat or the `stock_monitor_manage` tool). A holding may include `quantity` (shares) and `cost` (average cost per share).
 
 The background check re-reads this file on every run, so config edits take effect without restarting DSH. See [config.example.json](config.example.json) for all fields.
 
@@ -70,32 +70,52 @@ To change the data directory, set `homeDir` in the plugin row config, or set the
 | `homeDir` | `~/.dsh/stock-monitor` | Where `config.json` and `data/`, `out/`, `logs/` live |
 | `enableScheduler` | `true` | Start the built-in monitor and QQ-command timers |
 | `tickIntervalSeconds` | `60` | How often the monitor check is launched |
-| `commandIntervalSeconds` | `60` | How often the QQ command watcher is launched |
+| `commandIntervalSeconds` | `20` | How often new private QQ messages are checked (at least 10 s) |
 
 ## QQ setup
 
 The monitor sends the owner's private messages to SurfCore's owner notification endpoint and group messages to its group send endpoint. The group whitelist is enforced by SurfCore.
 
-Owner QQ commands (private chat, one command per line):
+QQ chat is described in [QQ chat](#qq-chat) below.
+
+## QQ chat
+
+The owner just talks to the bot in the private QQ chat; there is no command syntax to learn. The plugin reads messages with rules (no language model) and answers in a few lines.
+
+**Ask about a stock** by full name, short name or 6-digit code: "茅台怎么样", "宁德时代最近咋样？", "600519", "茅台能买吗". The reply is about four or five lines:
 
 ```text
-关注 宁德时代
-关注 300750
-持仓 贵州茅台 500股
-持仓 600519 100股
-持仓数量 600519 800
-持仓数量 贵州茅台 800股
-成本 600519 1500.25
-持仓成本 贵州茅台 1500.25
-增加持仓 600519 100股 成本价 1500.25
-减少持仓 600519 100股
+贵州茅台(600519) 1514.0 -0.72% 量比0.81 换手0.2%
+技术：均线多头，RSI 59，MACD绿柱，距20日线+1.3%
+建议：偏强，可关注｜回踩 1494.6 不破再考虑关注；跌破 1494.6 放弃，放量站稳 1529.3 再看高
+持仓：300股，成本1500.0，浮盈+4,206.00元（+0.93%）
+公告：12-12 2026年中期权益分派实施公告
 ```
 
-`1手` is converted to 100 shares. A holding can be added without a quantity; daily P&L needs `quantity`, and cumulative P&L also needs `cost`.
+The 持仓 line appears only for holdings. The last line is the newest announcement from the past 7 days, or else a news flash that names the stock. 建议 uses the same technical rules as the reports and is for reference only.
 
-`增加持仓` adds the given shares and updates the average cost by share-weighted averaging; it requires both a quantity and a cost price. `减少持仓` reduces the quantity and leaves the average cost unchanged; reducing to zero removes the holding from the list. Realized P&L is not tracked.
+**Watch / unwatch**: "关注一下宁德时代", "帮我盯着比亚迪", "关注茅台和五粮液"; "宁德不用盯了", "取消关注比亚迪". Holdings are never unwatched; say "清仓了" when you sell out.
 
-The plugin records its command cursor in `data/commands-state.json`, so old chat history is not replayed.
+**Holdings**:
+
+| Message | Result |
+| --- | --- |
+| 我买了500股茅台，成本1500 / 茅台又买了2手 1490 | Adds shares and updates the share-weighted average cost |
+| 我买了500股茅台 | Asks for the price; answer "1500" (valid for 10 minutes; "算了" cancels) |
+| 茅台卖了200股 | Reduces the quantity; average cost unchanged |
+| 茅台清仓了 | Removes the holding |
+| 茅台成本改成1480 / 茅台现在300股 | Sets the cost / quantity directly |
+| 我的持仓 / 关注列表 / 股票帮助 | Lists holdings with P&L / watchlist and today's picks / usage |
+
+Quantities need 股 or 手 (1手 = 100 shares); Chinese numerals such as 五百股 work too. When a short name matches several stocks (such as 平安), the bot asks which one; the owner's own stocks win. Chat that is not about stocks gets no reply.
+
+Notes:
+
+- The stock name list is refreshed from Sina weekly and kept in `data/stock-names.json`.
+- The chat cursor and any open question are kept in `data/commands-state.json`, so old chat history is not replayed.
+- To see how a phrase is read, run `node commands.mjs --say "茅台怎么样"` locally; it does not send QQ messages or change the config.
+- If SurfCore itself also answers the owner's private chat, a message may get two replies.
+- Realized P&L is not tracked.
 
 ## Watchlist board option
 
@@ -188,7 +208,7 @@ When upgrading, an existing `config.json` without `alerts` uses the defaults abo
 | Tool | Use |
 | --- | --- |
 | `stock_monitor_status` | Build the current snapshot as text without sending QQ |
-| `stock_monitor_manage` | Add a watchlist stock, add/update a holding and its quantity, or set an existing holding's average cost |
+| `stock_monitor_manage` | Add or remove a watchlist stock, add/update a holding and its quantity, or set an existing holding's average cost |
 | `stock_monitor_picks` | Re-run the daily picker now |
 
 ## Stop or remove
@@ -204,13 +224,13 @@ Unregister-ScheduledTask -TaskName DSH-StockCommands -Confirm:$false -ErrorActio
 
 ## Runtime and permissions
 
-- While enabled, the plugin launches local Node child processes every 60 seconds (`monitor.mjs tick` and `commands.mjs`). The `stock_monitor_status` and `stock_monitor_picks` tools also launch them on demand.
-- It reads and writes `config.json`, `data/`, `out/` and `logs/` under the data directory, reads the configured SurfCore token file and `social-v2.json` state, and calls Eastmoney/Sina over HTTPS plus the local SurfCore bridge. It has no telemetry or other outbound reporting.
+- While enabled, the plugin launches local Node child processes: `monitor.mjs tick` every 60 seconds and `commands.mjs` every 20 seconds. The `stock_monitor_status` and `stock_monitor_picks` tools also launch them on demand.
+- It reads and writes `config.json`, `data/`, `out/` and `logs/` under the data directory, reads the configured SurfCore token file and `social-v2.json` state, and calls Eastmoney/Sina/Tencent over HTTPS plus the local SurfCore bridge. It has no telemetry or other outbound reporting.
 - It does not call an LLM itself; the optional AI deep-review task is a separate DSH schedule.
 
 ## Optional AI deep review
 
-This plugin schedules the monitor, daily picker and QQ command watcher. It does not create the optional 15:10 AI deep-review session. If you want that, create a DSH schedule that runs `monitor.mjs ai-brief` with `STOCK_MONITOR_HOME` set to this plugin's data directory, then asks the agent to read `out/ai-input.md` and send a review. A standalone AI-review schedule points at the standalone data directory, not this plugin's.
+This plugin schedules the monitor, daily picker and QQ chat watcher. It does not create the optional 15:10 AI deep-review session. If you want that, create a DSH schedule that runs `monitor.mjs ai-brief` with `STOCK_MONITOR_HOME` set to this plugin's data directory, then asks the agent to read `out/ai-input.md` and send a review. A standalone AI-review schedule points at the standalone data directory, not this plugin's.
 
 ## Data and limitations
 
@@ -218,7 +238,7 @@ This plugin schedules the monitor, daily picker and QQ command watcher. It does 
 - The scheduler only runs while DSH is running. If DSH is closed, no reports are sent.
 - Daily picks are a momentum/volume screen, not investment advice or a guarantee of returns; the tracking line in the reports shows how they actually did. Reports do not give up/down probabilities.
 - `quantity` and optional `cost` are stored in the local `config.json`. The close report shows today's mark-to-market P&L, and cumulative P&L against the configured average cost. Both exclude fees, and cumulative P&L does not account for realized gains or later trades outside the configured cost basis.
-- `减少持仓` to zero removes the stock entry; add it to the watchlist separately if you still want to track it.
+- Selling down to zero, or saying 清仓了, removes the stock entry; say 关注 xx afterwards if you still want to track it.
 
 ## Development
 

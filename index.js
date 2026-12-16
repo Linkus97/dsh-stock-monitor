@@ -162,14 +162,14 @@ const picksTool = (home, children) => ({
 const manageTool = (home) => ({
   name: 'stock_monitor_manage',
   description:
-    'Add or update a stock in the local stock monitor. Use action "watch" to add it to the watchlist, "holding" with an optional share quantity to add/update a holding, or "cost" to set the average cost per share for an existing holding. Stock may be an A-share name or a 6-digit code; quantity is in shares and cost is in yuan per share.',
+    'Add, update or remove a stock in the local stock monitor. Use action "watch" to add it to the watchlist, "unwatch" to remove it from the watchlist, "holding" with an optional share quantity to add/update a holding, or "cost" to set the average cost per share for an existing holding. Stock may be an A-share name or a 6-digit code; quantity is in shares and cost is in yuan per share.',
   parameters: {
     type: 'object',
     properties: {
       action: {
         type: 'string',
-        enum: ['watch', 'holding', 'cost'],
-        description: 'watch adds to the watchlist; holding adds it as a holding and optionally sets shares; cost sets the average cost of an existing holding.',
+        enum: ['watch', 'unwatch', 'holding', 'cost'],
+        description: 'watch adds to the watchlist; unwatch removes a watched (non-holding) stock; holding adds it as a holding and optionally sets shares; cost sets the average cost of an existing holding.',
       },
       stock: {
         type: 'string',
@@ -208,6 +208,8 @@ const manageTool = (home) => ({
     const command =
       args.action === 'watch'
         ? { action: 'add_watch', query: args.stock }
+        : args.action === 'unwatch'
+          ? { action: 'remove_watch', query: args.stock }
         : args.action === 'cost'
           ? {
               action: 'set_cost',
@@ -231,7 +233,9 @@ export function apply(ctx, config = {}) {
   const children = new Set();
   const schedulerEnabled = config.enableScheduler !== false;
   const tickMs = Math.max(30, Number(config.tickIntervalSeconds ?? 60)) * 1000;
-  const commandMs = Math.max(30, Number(config.commandIntervalSeconds ?? 60)) * 1000;
+  // The chat watcher only reads a local file, so it can run often enough for
+  // replies to feel like chat.
+  const commandMs = Math.max(10, Number(config.commandIntervalSeconds ?? 20)) * 1000;
 
   ctx.effect(
     () => ctx.tools.register(statusTool(home, children)),

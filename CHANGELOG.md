@@ -17,9 +17,15 @@
 - The daily picker scans the whole market (all eligible stocks on the selected boards) instead of the day's top gainers, turnover and amount lists.
 - The picker uses 前复权 daily candles from Tencent, with Eastmoney as the fallback, instead of Sina's unadjusted candles, cached under `data/kline/` and extended daily; a stock is downloaded again only after a dividend or split. Downloads stop after 8 failures in a row.
 - `picks.maxKlineFetch` now defaults to 100; `picks.candidatePerList` and `picks.listPages` are no longer used.
+- The owner's private QQ chat is now read as everyday conversation instead of fixed commands (see Added). The old command wording, such as `增加持仓 600519 100股 成本价 1500.25`, is still understood.
+- `commandIntervalSeconds` now defaults to 20 seconds (minimum 10) so chat replies arrive quickly.
 
 ### Added
 
+- QQ chat: ask about a stock by full name, short name or code ("茅台怎么样") and get about five lines: price, technical state, a trading note, the owner's position and the newest announcement or news flash. Watch, unwatch, buy, sell, clear out and set costs in everyday phrasing ("关注一下宁德时代", "宁德不用盯了", "我买了500股茅台，成本1500", "茅台清仓了"). A missing price or quantity is asked for and can be answered with a bare number. Messages that are not about stocks get no reply. The rules run locally; no language model is used.
+- A local list of all A-share names, refreshed weekly in `data/stock-names.json`.
+- `node commands.mjs --say "…"` shows how a message is read without sending anything.
+- `stock_monitor_manage` accepts `unwatch`.
 - Pick tracking: picks are recorded in `data/picks-history.json`, and reports show how they did five trading days later (next-day open to fifth-day close) against the average eligible stock. New settings `picks.reviewHorizonDays`, `picks.reviewDays` and `picks.maxListPages`.
 
 ### Removed

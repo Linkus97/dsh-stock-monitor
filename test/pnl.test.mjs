@@ -51,7 +51,7 @@ test('prompts for quantities and hides cumulative P&L without costs', () => {
     ],
   };
   assert.deepEqual(holdingPnlLines(snapshot), [
-    '还没有设置持仓数量；在 QQ 私聊发“持仓数量 代码 股数”后，这里会按昨收计算当天盈亏。',
+    '还没有记持仓数量；在 QQ 私聊说一句“茅台持仓500股”，这里就会按昨收计算当天盈亏。',
   ]);
   assert.deepEqual(holdingCumulativePnlLines(snapshot), []);
 });
