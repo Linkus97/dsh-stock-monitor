@@ -49,17 +49,17 @@
     "style": "compact"
   },
   "qq": {
-    "bridgeUrl": "http://127.0.0.1:3100",
-    "consoleTokenFile": "C:\\Users\\YOUR_USER\\surfcore\\state\\console-token",
-    "notifyPath": "/api/notify/owner",
-    "groupSendPath": "/api/test-send",
+    "transport": "snowluma",
+    "botQQ": "1000000001",
+    "snowlumaDir": "C:\\Users\\YOUR_USER\\SnowLuma",
+    "historyCount": 100,
     "groups": [],
     "maxChars": 3800
   },
   "commands": {
-    "surfcoreStateFile": "C:\\Users\\YOUR_USER\\surfcore\\state\\social-v2.json",
-    "conversationKey": "private:1000000000",
-    "ownerQQ": "1000000000"
+    "ownerQQ": "2000000001",
+    "groups": [],
+    "groupOperators": []
   },
   "indices": [
     {

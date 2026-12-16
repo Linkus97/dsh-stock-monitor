@@ -7,9 +7,15 @@ import { loadStockNames } from './lib/stocknames.mjs';
 import { loadStockView } from './lib/stockview.mjs';
 import { getQuotes } from './lib/eastmoney.mjs';
 import { stockChatReply, holdingsChatReply, watchChatReply } from './lib/format.mjs';
+import {
+  fetchGroupMessages,
+  fetchOwnerMessages,
+  qqTransportKind,
+  sendGroupMessage,
+  sendOwnerMessage,
+} from './lib/qq.mjs';
 
 const CONFIG_FILE = process.env.STOCK_MONITOR_CONFIG || path.join(ROOT, 'config.json');
-const CMD_STATE_FILE = path.join(DATA_DIR, 'commands-state.json');
 
 function readJson(file, fallback = null) {
   try {
@@ -30,38 +36,75 @@ function messageIdOf(m) {
   return String(m.messageId ?? m.id ?? `${m.seq ?? ''}-${m.time ?? ''}`);
 }
 
-function isOwnerIncoming(m, owner) {
+function isAllowedIncoming(m, allowed, primaryOwner) {
   if (m.isSelf) return false;
   const uid = String(m.userId ?? m.senderId ?? m.from ?? '').trim();
-  if (uid) return uid === owner;
-  return m.isOwner === true;
+  if (uid) return allowed.has(uid);
+  return m.isOwner === true && allowed.has(primaryOwner);
 }
 
-async function sendOwner(config, message) {
-  const bridgeUrl = String(config.qq?.bridgeUrl || 'http://127.0.0.1:3100').replace(/\/+$/, '');
-  const tokenFile = config.qq?.consoleTokenFile;
-  if (!tokenFile) throw new Error('缺少 SurfCore 控制台令牌文件配置');
-  const token = fs.readFileSync(tokenFile, 'utf8').trim();
-  const owner = String(config.commands?.ownerQQ || '').trim();
-  if (!owner) throw new Error('未配置 commands.ownerQQ');
-  const res = await fetch(`${bridgeUrl}/api/test-send`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      'x-console-token': token,
-    },
-    body: JSON.stringify({ kind: 'private', id: Number(owner), message }),
-    signal: AbortSignal.timeout(20000),
-  });
-  const text = await res.text();
-  let data = null;
-  try {
-    data = JSON.parse(text);
-  } catch {}
-  if (!res.ok || !data?.ok) {
-    throw new Error(data?.error || `HTTP ${res.status}: ${text.slice(0, 200)}`);
+function commandGroupIds(config) {
+  const raw = config.commands?.groups;
+  if (!Array.isArray(raw)) return [];
+  const ids = [];
+  for (const item of raw) {
+    const id = String(item?.id ?? item ?? '').trim();
+    if (!/^\d+$/.test(id)) continue;
+    if (!ids.includes(id)) ids.push(id);
   }
-  return data;
+  return ids;
+}
+
+function commandGroupOperators(config) {
+  const raw = config.commands?.groupOperators;
+  if (!Array.isArray(raw)) return [];
+  const ids = [];
+  for (const item of raw) {
+    const id = String(item?.id ?? item ?? '').trim();
+    if (!/^\d+$/.test(id)) continue;
+    if (!ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+
+function commandSources(config, owner) {
+  const sources = [{ type: 'private', id: owner }];
+  for (const id of commandGroupIds(config)) sources.push({ type: 'group', id });
+  return sources;
+}
+
+function sourceLabel(source) {
+  return source.type === 'group' ? `群 ${source.id}` : '私聊';
+}
+
+function withGroupSuffix(baseFile, groupId) {
+  const ext = path.extname(baseFile) || '.json';
+  const stem = ext === baseFile ? baseFile : baseFile.slice(0, -ext.length);
+  return `${stem}.group-${groupId}${ext}`;
+}
+
+function sourceStateFile(config, source) {
+  if (source.type === 'group') {
+    // 每条群聊单独保存游标和待回答的问题，避免不同会话互相跳过。
+    return withGroupSuffix(sourceStateFile(config, { type: 'private' }), source.id);
+  }
+  const configured = String(config.commands?.stateFile || '').trim();
+  if (configured) return path.resolve(ROOT, configured);
+  if (qqTransportKind(config) === 'snowluma') {
+    const bot = String(config.qq?.botQQ || 'default').trim() || 'default';
+    return path.join(DATA_DIR, `commands-state-snowluma-${bot}.json`);
+  }
+  return path.join(DATA_DIR, 'commands-state.json');
+}
+
+async function fetchSourceMessages(config, source) {
+  if (source.type === 'group') return fetchGroupMessages(config, source.id);
+  return fetchOwnerMessages(config);
+}
+
+async function sendSourceMessage(config, source, message) {
+  if (source.type === 'group') return sendGroupMessage(config, source.id, message);
+  return sendOwnerMessage(config, message);
 }
 
 // The owner's stocks plus today's picks, as the reports see them.
@@ -170,38 +213,26 @@ async function chatNames(config) {
   return mergedStocks(config).map((x) => ({ code: String(x.code), name: x.name }));
 }
 
-async function processNewCommands({ dryRun = false } = {}) {
-  ensureDirs();
-  const config = readJson(CONFIG_FILE);
-  if (!config) {
-    log('QQ指令：读取 config.json 失败');
-    return;
-  }
-  const stateFile = process.env.STOCK_QQ_STATE_FILE || config.commands?.surfcoreStateFile;
-  if (!stateFile) {
-    log('QQ指令：未配置 commands.surfcoreStateFile');
-    return;
-  }
-  const owner = String(config.commands?.ownerQQ || '').trim();
-  if (!owner) {
-    log('QQ指令：未配置 commands.ownerQQ');
-    return;
-  }
-  const key = config.commands?.conversationKey || `private:${owner}`;
-
-  let surf;
+async function processSource(config, source, { dryRun = false, getNames } = {}) {
+  const label = sourceLabel(source);
+  let messages;
   try {
-    surf = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+    messages = await fetchSourceMessages(config, source);
   } catch (error) {
-    log(`QQ指令：读取 SurfCore 状态失败：${error?.message || error}`);
-    return;
+    log(`QQ聊天（${label}）：读取消息失败：${error?.message || error}`);
+    return { fresh: 0, changed: false };
   }
-  const conv = surf?.conversations?.[key];
-  if (!conv) return;
-  const messages = Array.isArray(conv.recentMessages) ? conv.recentMessages : [];
-  const incoming = messages.filter((m) => isOwnerIncoming(m, owner));
+  if (!Array.isArray(messages)) return { fresh: 0, changed: false };
 
-  let cmdState = readJson(CMD_STATE_FILE);
+  const owner = String(config.commands?.ownerQQ || '').trim();
+  const allowed = new Set([owner]);
+  if (source.type === 'group') {
+    for (const id of commandGroupOperators(config)) allowed.add(id);
+  }
+  const incoming = messages.filter((m) => isAllowedIncoming(m, allowed, owner));
+  const stateFile = sourceStateFile(config, source);
+  let cmdState = readJson(stateFile);
+
   if (!cmdState || !cmdState.initialized) {
     const ids = [];
     let lastSeq = 0;
@@ -217,10 +248,11 @@ async function processNewCommands({ dryRun = false } = {}) {
       lastSeq,
       lastTime,
       processedIds: [...new Set(ids)].slice(-200),
+      pending: null,
     };
-    if (!dryRun) writeJsonAtomic(CMD_STATE_FILE, cmdState);
-    log(`QQ指令监听初始化：记录历史消息 ${incoming.length} 条，只处理之后的新消息`);
-    return;
+    if (!dryRun) writeJsonAtomic(stateFile, cmdState);
+    log(`QQ聊天监听初始化（${label}）：记录历史消息 ${incoming.length} 条，只处理之后的新消息`);
+    return { fresh: 0, changed: false };
   }
 
   const processed = new Set(cmdState.processedIds || []);
@@ -235,10 +267,10 @@ async function processNewCommands({ dryRun = false } = {}) {
     })
     .sort((a, b) => (Number(a.time) || 0) - (Number(b.time) || 0));
 
-  if (!fresh.length) return;
+  if (!fresh.length) return { fresh: 0, changed: false };
 
   let configChanged = false;
-  const names = await chatNames(config);
+  const names = await getNames();
   const chat = { pending: cmdState.pending || null };
   for (const m of fresh) {
     const id = messageIdOf(m);
@@ -247,21 +279,25 @@ async function processNewCommands({ dryRun = false } = {}) {
     try {
       result = await replyTo(config, text, chat, names);
     } catch (error) {
-      log(`聊天处理失败 ${id}：${error?.stack || error}`);
+      log(`聊天处理失败（${label}） ${id}：${error?.stack || error}`);
       result = { reply: '这条没处理成功，稍后再试一次' };
     }
     if (result?.changed) configChanged = true;
     if (result?.reply) {
       const reply = result.reply;
-      log(`QQ聊天 ${id}：${text.slice(0, 40)} -> ${reply.replace(/\n/g, ' / ').slice(0, 120)}`);
+      log(
+        `QQ聊天（${label}） ${id}：${text.slice(0, 40)} -> ${reply
+          .replace(/\n/g, ' / ')
+          .slice(0, 120)}`
+      );
       if (!dryRun) {
         try {
-          await sendOwner(config, reply);
+          await sendSourceMessage(config, source, reply);
         } catch (error) {
-          log(`QQ指令回执发送失败：${error?.message || error}`);
+          log(`QQ聊天（${label}）回执发送失败：${error?.message || error}`);
         }
       } else {
-        console.log(`[dry-run] ${reply}`);
+        console.log(`[dry-run] [${label}] ${reply}`);
       }
     }
     processed.add(id);
@@ -276,20 +312,46 @@ async function processNewCommands({ dryRun = false } = {}) {
   cmdState.pending = chat.pending;
   cmdState.lastSeq = Math.max(cmdState.lastSeq || 0, lastSeq);
   cmdState.lastTime = Math.max(cmdState.lastTime || 0, lastTime);
+  if (!dryRun) writeJsonAtomic(stateFile, cmdState);
+  return { fresh: fresh.length, changed: configChanged };
+}
 
+async function processNewCommands({ dryRun = false } = {}) {
+  ensureDirs();
+  const config = readJson(CONFIG_FILE);
+  if (!config) {
+    log('QQ指令：读取 config.json 失败');
+    return;
+  }
+  const owner = String(config.commands?.ownerQQ || '').trim();
+  if (!owner) {
+    log('QQ指令：未配置 commands.ownerQQ');
+    return;
+  }
+
+  let namesPromise = null;
+  const getNames = () => {
+    if (!namesPromise) namesPromise = chatNames(config);
+    return namesPromise;
+  };
+
+  let changed = false;
+  const summaries = [];
+  for (const source of commandSources(config, owner)) {
+    const result = await processSource(config, source, { dryRun, getNames });
+    summaries.push({ source: sourceLabel(source), fresh: result.fresh, changed: result.changed });
+    if (result.changed) changed = true;
+  }
+  if (!dryRun && changed) writeJsonAtomic(CONFIG_FILE, config);
   if (dryRun) {
     console.log(
       JSON.stringify({
         dryRun: true,
-        fresh: fresh.length,
-        replies: '见上方',
+        sources: summaries,
         stocks: config.stocks,
       })
     );
-    return;
   }
-  if (configChanged) writeJsonAtomic(CONFIG_FILE, config);
-  writeJsonAtomic(CMD_STATE_FILE, cmdState);
 }
 
 // `node commands.mjs --say "茅台怎么样"` answers one message locally without
@@ -297,7 +359,7 @@ async function processNewCommands({ dryRun = false } = {}) {
 async function sayLocally(text) {
   const config = readJson(CONFIG_FILE);
   if (!config) throw new Error('读取 config.json 失败');
-  const chat = { pending: readJson(CMD_STATE_FILE)?.pending || null };
+  const chat = { pending: readJson(sourceStateFile(config, { type: 'private' }))?.pending || null };
   const result = await replyTo(config, text, chat, await chatNames(config));
   console.log(result?.reply || '（不回复）');
   if (chat.pending) console.log(`[等待回答] ${JSON.stringify(chat.pending)}`);

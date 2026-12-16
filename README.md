@@ -11,7 +11,7 @@ English | [中文](README.zh.md)
   <img src="icon.svg" width="96" alt="A-share stock monitor icon">
 </p>
 
-An A-share market monitor for DeepSeek Harness (DSH). It runs inside the DSH Host, prepares scheduled pre-open, intraday and close reports, picks up to three watchlist stocks after the close, and sends reports to QQ through a local SurfCore bridge.
+An A-share market monitor for DeepSeek Harness (DSH). It runs inside the DSH Host, prepares scheduled pre-open, intraday and close reports, picks up to three watchlist stocks after the close, and sends reports and chat through a QQ account specified in config (direct SnowLuma OneBot, or the legacy SurfCore bridge).
 
 ![Feature illustration: an A-share candlestick chart and a QQ notification bubble](docs/preview.svg)
 
@@ -20,8 +20,8 @@ An A-share market monitor for DeepSeek Harness (DSH). It runs inside the DSH Hos
 - **Pre-open** at 09:26 on trading days: index quotes, holdings, watchlist picks and each index's technical state (moving averages, RSI, MACD). No up/down probabilities; see [Why there are no probabilities](#why-there-are-no-probabilities).
 - **Intraday alerts**, checked about every 10 minutes: an index, sector or holding alerts once each time its change on the day reaches a new step, plus fast moves, one-sided market breadth and company news about holdings. Alerts are short, spaced out, capped per day and go to the owner only by default. See [Intraday alert rules](#intraday-alert-rules).
 - **Close** at 15:06: close report, daily watchlist picks (main board by default; ChiNext and STAR Market are optional), and **holding P&L** — daily P&L when share quantities are set, plus cumulative P&L when average cost is set.
-- **QQ delivery**: reports go to the owner's private chat and configured groups through SurfCore.
-- **QQ chat** in the owner's private chat, in everyday phrasing: ask about a stock (a few lines of quote, technical state and notes), watch or unwatch it, and record buys, sells and costs. See [QQ chat](#qq-chat).
+- **QQ delivery**: reports go to the owner's private chat and configured groups. By default the plugin calls SnowLuma's OneBot HTTP API for the specified bot QQ; the legacy SurfCore bridge is also supported.
+- **QQ chat**: the owner and authorized group members can ask about stocks in everyday phrasing, watch or unwatch stocks, list holdings, and record buys, sells and costs. See [QQ chat](#qq-chat).
 - **Agent tools**: `stock_monitor_status`, `stock_monitor_manage`, `stock_monitor_picks`.
 
 The plugin schedules itself while DSH is running. It does not install or use Windows Task Scheduler.
@@ -29,11 +29,11 @@ The plugin schedules itself while DSH is running. It does not install or use Win
 ## Requirements
 
 - DeepSeek Harness `^0.3.0-rc.2` (the running DSH provides Node).
-- A running local SurfCore QQ bridge with:
-  - a console token file (for sending messages), and
-  - `social-v2.json` state (for reading the owner's private QQ messages).
+- One of the following QQ transports:
+  - **SnowLuma direct (recommended)**: a local SnowLuma runtime with a dedicated bot QQ logged in and its OneBot HTTP API enabled. The plugin uses the account named by `qq.botQQ`.
+  - **SurfCore bridge (legacy)**: a local SurfCore QQ bridge with a console token file and `social-v2.json` state.
 - Network access to Eastmoney, Sina and Tencent quote endpoints.
-- The groups that should receive messages must also be in SurfCore's own `allow.groups` whitelist.
+- With SnowLuma direct the owner must add the bot as a friend, and the bot must already be in any group it should use. With SurfCore the target groups must also be in SurfCore's `allow.groups` whitelist.
 
 ## Install
 
@@ -57,8 +57,8 @@ When the plugin is enabled for the first time, it creates:
 
 Edit `~/.dsh/stock-monitor/config.json` before expecting QQ delivery. At minimum set:
 
-- `qq.bridgeUrl`, `qq.consoleTokenFile`, and `qq.groups`
-- `commands.surfcoreStateFile`, `commands.ownerQQ`, and `commands.conversationKey`
+- SnowLuma direct: `qq.transport: "snowluma"`, `qq.botQQ`, `qq.snowlumaDir`, `qq.groups`, `commands.ownerQQ`, `commands.groups` and `commands.groupOperators`
+- SurfCore legacy: set `qq.transport` to `"surfcore"` and fill `qq.bridgeUrl`, `qq.consoleTokenFile`, `qq.notifyPath`, `qq.groupSendPath`, `commands.surfcoreStateFile`, `commands.ownerQQ` and `commands.conversationKey`
 - `stocks` (or add them later by QQ chat or the `stock_monitor_manage` tool). A holding may include `quantity` (shares) and `cost` (average cost per share).
 
 The background check re-reads this file on every run, so config edits take effect without restarting DSH. See [config.example.json](config.example.json) for all fields.
@@ -70,17 +70,62 @@ To change the data directory, set `homeDir` in the plugin row config, or set the
 | `homeDir` | `~/.dsh/stock-monitor` | Where `config.json` and `data/`, `out/`, `logs/` live |
 | `enableScheduler` | `true` | Start the built-in monitor and QQ-command timers |
 | `tickIntervalSeconds` | `60` | How often the monitor check is launched |
-| `commandIntervalSeconds` | `20` | How often new private QQ messages are checked (at least 10 s) |
+| `commandIntervalSeconds` | `20` | How often new QQ messages in the private chat and allowed groups are checked (at least 10 s) |
 
 ## QQ setup
 
+### SnowLuma direct (recommended)
+
+```json
+"qq": {
+  "transport": "snowluma",
+  "botQQ": "1000000001",
+  "snowlumaDir": "C:\\Users\\YOUR_USER\\SnowLuma",
+  "historyCount": 100,
+  "groups": [],
+  "maxChars": 3800
+},
+"commands": {
+  "ownerQQ": "2000000001",
+  "groups": [],
+  "groupOperators": []
+}
+```
+
+- The plugin looks up `<snowlumaDir>/config/onebot_<botQQ>.json`, reads that account's OneBot HTTP port and access token, and validates the logged-in account through `get_login_info`. No SurfCore console token or `social-v2.json` file is needed.
+- Each QQ account in SnowLuma needs its own non-conflicting OneBot ports. The plugin only needs that account's HTTP server, not WebSocket. Set `qq.snowlumaDir` to the SnowLuma root directory (the one containing `config/onebot_<QQ>.json`).
+- To bypass SnowLuma config discovery, set `qq.httpUrl` and provide the HTTP token through `qq.accessTokenFile` or `qq.accessToken`; `qq.botQQ` is still used for account validation.
+- `qq.groups` is the report push list; `commands.groups` is the list of groups where chat, holdings queries and commands are handled. In groups only `commands.ownerQQ` is accepted by default; add other trusted QQ numbers to `commands.groupOperators` to let them chat and issue commands. Replies go back to the source conversation. Members outside that list are ignored.
+- To keep stock traffic separate from another QQ bot, give the stock monitor its own QQ account and do not put both bots in the same group. The separate account does not need SurfCore and does not enter a SurfCore memory card.
+- The owner must add the bot as a friend first; it must already be in any group it should use. Group operators can also change holdings and cost, so allow only trusted accounts.
+
+### SurfCore bridge (legacy)
+
 The monitor sends the owner's private messages to SurfCore's owner notification endpoint and group messages to its group send endpoint. The group whitelist is enforced by SurfCore.
+
+```json
+"qq": {
+  "transport": "surfcore",
+  "bridgeUrl": "http://127.0.0.1:3100",
+  "consoleTokenFile": "C:\\Users\\YOUR_USER\\surfcore\\state\\console-token",
+  "notifyPath": "/api/notify/owner",
+  "groupSendPath": "/api/test-send",
+  "groups": []
+},
+"commands": {
+  "surfcoreStateFile": "C:\\Users\\YOUR_USER\\surfcore\\state\\social-v2.json",
+  "conversationKey": "private:2000000001",
+  "ownerQQ": "2000000001"
+}
+```
+
+`qq.transport` defaults to `surfcore` when omitted. `config.example.json` shows the SnowLuma direct setup.
 
 QQ chat is described in [QQ chat](#qq-chat) below.
 
 ## QQ chat
 
-The owner just talks to the bot in the private QQ chat; there is no command syntax to learn. The plugin reads messages with rules (no language model) and answers in a few lines.
+The owner can talk to the bot in the private QQ chat, and authorized members in groups listed in `commands.groups` can do the same. There is no command syntax to learn. The plugin reads messages with rules (no language model) and answers in a few lines.
 
 **Ask about a stock** by full name, short name or 6-digit code: "茅台怎么样", "宁德时代最近咋样？", "600519", "茅台能买吗". The reply is about four or five lines:
 
@@ -105,16 +150,16 @@ The 持仓 line appears only for holdings. The last line is the newest announcem
 | 茅台卖了200股 | Reduces the quantity; average cost unchanged |
 | 茅台清仓了 | Removes the holding |
 | 茅台成本改成1480 / 茅台现在300股 | Sets the cost / quantity directly |
-| 我的持仓 / 关注列表 / 股票帮助 | Lists holdings with P&L / watchlist and today's picks / usage |
+| 我的持仓 / 查持仓 / 持仓列表 / 关注列表 / 股票帮助 | Lists holdings with P&L / watchlist and today's picks / usage |
 
 Quantities need 股 or 手 (1手 = 100 shares); Chinese numerals such as 五百股 work too. When a short name matches several stocks (such as 平安), the bot asks which one; the owner's own stocks win. Chat that is not about stocks gets no reply.
 
 Notes:
 
 - The stock name list is refreshed from Sina weekly and kept in `data/stock-names.json`.
-- The chat cursor and any open question are kept in `data/commands-state.json`, so old chat history is not replayed.
+- Chat cursors and open questions are stored per conversation: `data/commands-state.json` in SurfCore mode, or `data/commands-state-snowluma-<botQQ>.json` in SnowLuma mode, with group cursors in `commands-state-snowluma-<botQQ>.group-<groupID>.json`. Set `commands.stateFile` to override the base filename. Each conversation records its current history on first run and does not replay old chat.
 - To see how a phrase is read, run `node commands.mjs --say "茅台怎么样"` locally; it does not send QQ messages or change the config.
-- If SurfCore itself also answers the owner's private chat, a message may get two replies.
+- In SurfCore compatibility mode, if SurfCore itself also answers the owner's private chat, a message may get two replies.
 - Realized P&L is not tracked.
 
 ## Watchlist board option
@@ -225,7 +270,7 @@ Unregister-ScheduledTask -TaskName DSH-StockCommands -Confirm:$false -ErrorActio
 ## Runtime and permissions
 
 - While enabled, the plugin launches local Node child processes: `monitor.mjs tick` every 60 seconds and `commands.mjs` every 20 seconds. The `stock_monitor_status` and `stock_monitor_picks` tools also launch them on demand.
-- It reads and writes `config.json`, `data/`, `out/` and `logs/` under the data directory, reads the configured SurfCore token file and `social-v2.json` state, and calls Eastmoney/Sina/Tencent over HTTPS plus the local SurfCore bridge. It has no telemetry or other outbound reporting.
+- It reads and writes `config.json`, `data/`, `out/` and `logs/` under the data directory, and calls Eastmoney/Sina/Tencent over HTTPS. In SnowLuma mode it reads `<SnowLuma>/config/onebot_<botQQ>.json`, calls the local SnowLuma OneBot HTTP API, and queries the private and allowed-group histories; in SurfCore mode it reads the configured console token and `social-v2.json` state. It has no telemetry or other outbound reporting.
 - It does not call an LLM itself; the optional AI deep-review task is a separate DSH schedule.
 
 ## Optional AI deep review

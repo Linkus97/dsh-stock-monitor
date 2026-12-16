@@ -1,7 +1,7 @@
 {
   "name": "dsh-stock-monitor",
   "version": "1.2.1",
-  "description": "A-share stock monitor with scheduled pre-open, intraday and close reports, QQ push through a local SurfCore bridge, daily watchlist picks, daily and cumulative holding P&L, and owner position commands.",
+  "description": "A-share stock monitor with scheduled reports, quieter tiered alerts, watchlist picks and tracked results, holding P&L, and natural-language QQ chat through SnowLuma OneBot for a specified bot QQ (or the legacy SurfCore bridge).",
   "type": "module",
   "main": "./index.js",
   "scripts": {
@@ -56,7 +56,8 @@
     "deepseek-harness",
     "stock-monitor",
     "a-share",
-    "qq"
+    "qq",
+    "snowluma"
   ],
   "license": "MIT"
 }

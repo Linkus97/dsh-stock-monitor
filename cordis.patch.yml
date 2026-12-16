@@ -5,4 +5,4 @@
         homeDir: ''
         enableScheduler: true
         tickIntervalSeconds: 60
-        commandIntervalSeconds: 60
+        commandIntervalSeconds: 20

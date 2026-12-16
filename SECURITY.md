@@ -16,8 +16,8 @@ The plugin runs inside the DSH Host and, while enabled, can:
 
 - launch local Node child processes for the monitor and QQ-command watcher;
 - read and write its data directory, including `config.json`, report files and logs;
-- read the configured SurfCore console token and `social-v2.json` state files;
-- make HTTPS requests to Eastmoney and Sina market-data endpoints;
-- call the configured local SurfCore bridge to send QQ messages.
+- in SnowLuma mode, read `<SnowLuma>/config/onebot_<botQQ>.json` (including that account's local OneBot HTTP token) and query the private chat and allowed-group histories; in SurfCore mode, read the configured console token and `social-v2.json` state files;
+- make HTTPS requests to Eastmoney, Sina and Tencent market-data endpoints;
+- call the configured local SnowLuma OneBot HTTP endpoint or legacy SurfCore bridge to send QQ messages.
 
 It has no telemetry and does not send data to any other service. Report content can include holdings, share quantities and cost basis; configure the QQ recipients carefully.

@@ -66,12 +66,43 @@ test('stays quiet on chat that is not about stocks', () => {
 
 test('lists, help, and names that need more detail', () => {
   assert.deepEqual(read('我的持仓'), { intent: 'list_holdings' });
+  assert.deepEqual(read('查持仓'), { intent: 'list_holdings' });
+  assert.deepEqual(read('持仓列表'), { intent: 'list_holdings' });
+  assert.deepEqual(read('当前持仓'), { intent: 'list_holdings' });
   assert.deepEqual(read('关注列表'), { intent: 'list_watch' });
   assert.deepEqual(read('股票帮助'), { intent: 'help' });
+  assert.deepEqual(read('帮助'), { intent: 'help' });
+  assert.deepEqual(read('指令列表'), { intent: 'help' });
+  assert.deepEqual(read('命令'), { intent: 'help' });
   assert.deepEqual(read('平安怎么样'), { intent: 'ambiguous', text: '平安' });
   // The owner's own stock wins an ambiguous short form.
   assert.deepEqual(read('平安怎么样', ['000001']), { intent: 'info', codes: ['000001'] });
   assert.deepEqual(read('关注一下星辰大海'), { intent: 'unknown', text: '星辰大海' });
+});
+
+test('keeps the old fixed command wording working', () => {
+  assert.deepEqual(read('关注 宁德时代'), { intent: 'watch', codes: ['300750'] });
+  assert.deepEqual(read('持仓数量 600519 800'), {
+    intent: 'set_quantity',
+    codes: ['600519'],
+    quantity: 800,
+  });
+  assert.deepEqual(read('成本 600519 1500.25'), {
+    intent: 'set_cost',
+    codes: ['600519'],
+    cost: 1500.25,
+  });
+  assert.deepEqual(read('增加持仓 600519 100股 成本价 1500.25'), {
+    intent: 'buy',
+    codes: ['600519'],
+    quantity: 100,
+    cost: 1500.25,
+  });
+  assert.deepEqual(read('减少持仓 600519 100股'), {
+    intent: 'sell',
+    codes: ['600519'],
+    quantity: 100,
+  });
 });
 
 test('converts Chinese numerals', () => {

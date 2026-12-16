@@ -11,7 +11,7 @@
   <img src="icon.svg" width="96" alt="A股盯盘插件图标">
 </p>
 
-DeepSeek Harness（DSH）用的 A 股盯盘插件。它运行在 DSH Host 内，定时生成盘前、盘中、收盘报告，收盘后筛选关注个股，并通过本机 SurfCore 桥接把报告发到 QQ。
+DeepSeek Harness（DSH）用的 A 股盯盘插件。它运行在 DSH Host 内，定时生成盘前、盘中、收盘报告，收盘后筛选关注个股，并通过配置里指定的 QQ 号（SnowLuma 直连；兼容旧的 SurfCore 桥接）发送报告和聊天。
 
 ![功能示意图：A股K线和 QQ 消息气泡](docs/preview.svg)
 
@@ -20,8 +20,8 @@ DeepSeek Harness（DSH）用的 A 股盯盘插件。它运行在 DSH Host 内，
 - **盘前 09:26**（交易日）：指数、持仓、关注个股，以及各指数的技术状态（均线位置、RSI、MACD）。不给涨跌概率，原因见[为什么不给涨跌概率](#为什么不给涨跌概率)。
 - **盘中提醒**：约每 10 分钟检查一次。指数、板块、持仓的涨跌幅每到一个新档位提醒一次，另外提醒急涨急跌、普涨普跌和持仓公司消息；消息很短，有最小间隔和每日上限，默认只发主人私聊。详见[盘中提醒规则](#盘中提醒规则)。
 - **收盘 15:06**：收盘总结、每日关注个股精选（默认主板，可开启创业板/科创板）；设置了持仓数量后显示**持仓今日盈亏**，设置了平均成本后还显示**持仓累计盈亏**。
-- **QQ 推送**：报告发送到主人私聊和配置的群，走 SurfCore。
-- **QQ 聊天**：主人在私聊里用平常的话问个股（几行行情、技术状态和建议）、关注或取消关注、记录买卖和成本。详见 [QQ 聊天](#qq-聊天)。
+- **QQ 推送**：报告发送到主人私聊和配置的群；默认通过 SnowLuma 直连指定机器人 QQ，也可使用旧版 SurfCore 桥接。
+- **QQ 聊天**：主人和授权群成员用平常的话问个股（几行行情、技术状态和建议）、关注或取消关注、记录买卖和成本，也能查持仓和帮助。详见 [QQ 聊天](#qq-聊天)。
 - **Agent 工具**：`stock_monitor_status`、`stock_monitor_manage`、`stock_monitor_picks`。
 
 插件自己定时，不依赖 Windows 计划任务。只有 DSH 在运行时才会检查。
@@ -29,11 +29,11 @@ DeepSeek Harness（DSH）用的 A 股盯盘插件。它运行在 DSH Host 内，
 ## 前置条件
 
 - DeepSeek Harness `^0.3.0-rc.2`（由运行的 DSH 提供 Node）。
-- 本机正在运行的 SurfCore QQ 桥接，提供：
-  - 控制台令牌文件（发消息用）；
-  - `social-v2.json` 状态（读取主人 QQ 私聊用）。
+- QQ 传输二选一：
+  - **SnowLuma 直连（推荐）**：本机 SnowLuma 登录了一个专用机器人 QQ，并开启该账号的 OneBot HTTP 服务；插件通过 `qq.botQQ` 指定账号，使用它的 HTTP 端口和令牌。
+  - **SurfCore 桥接（兼容旧配置）**：本机运行 SurfCore QQ 桥接，提供控制台令牌文件和 `social-v2.json` 状态。
 - 能访问东方财富、新浪、腾讯的行情接口。
-- 接收群必须同时在 SurfCore 的 `allow.groups` 白名单里。
+- 使用 SnowLuma 直连时，主人要先加机器人为好友；群聊需要机器人已在群里。使用 SurfCore 时，接收群必须同时在 SurfCore 的 `allow.groups` 白名单里。
 
 ## 安装
 
@@ -57,8 +57,8 @@ dsh plugin add github:Linkus97/dsh-stock-monitor
 
 要收到 QQ 消息，先编辑 `~/.dsh/stock-monitor/config.json`，至少填写：
 
-- `qq.bridgeUrl`、`qq.consoleTokenFile`、`qq.groups`
-- `commands.surfcoreStateFile`、`commands.ownerQQ`、`commands.conversationKey`
+- SnowLuma 直连：`qq.transport: "snowluma"`、`qq.botQQ`、`qq.snowlumaDir`、`qq.groups`，以及 `commands.ownerQQ`、`commands.groups`、`commands.groupOperators`
+- SurfCore 兼容：把 `qq.transport` 设为 `"surfcore"`，填 `qq.bridgeUrl`、`qq.consoleTokenFile`、`qq.notifyPath`、`qq.groupSendPath`，以及 `commands.surfcoreStateFile`、`commands.ownerQQ`、`commands.conversationKey`
 - `stocks`（或之后在 QQ 里聊天 / 用 `stock_monitor_manage` 工具添加）；持仓可以填 `quantity`（股）和 `cost`（每股平均成本）
 
 后台检查每轮都会重新读取配置，改完后一般不用重启 DSH。完整字段见 [config.example.json](config.example.json)。
@@ -70,17 +70,62 @@ dsh plugin add github:Linkus97/dsh-stock-monitor
 | `homeDir` | `~/.dsh/stock-monitor` | `config.json` 和 `data/`、`out/`、`logs/` 所在目录 |
 | `enableScheduler` | `true` | 是否启动内置的监控和 QQ 聊天定时器 |
 | `tickIntervalSeconds` | `60` | 多久启动一次监控检查 |
-| `commandIntervalSeconds` | `20` | 多久检查一次 QQ 私聊新消息（最少 10 秒） |
+| `commandIntervalSeconds` | `20` | 多久检查一次 QQ 私聊和允许群里的新消息（最少 10 秒） |
 
 ## QQ 配置
 
+### SnowLuma 直连（推荐）
+
+```json
+"qq": {
+  "transport": "snowluma",
+  "botQQ": "1000000001",
+  "snowlumaDir": "C:\\Users\\YOUR_USER\\SnowLuma",
+  "historyCount": 100,
+  "groups": [],
+  "maxChars": 3800
+},
+"commands": {
+  "ownerQQ": "2000000001",
+  "groups": [],
+  "groupOperators": []
+}
+```
+
+- 插件按 `qq.botQQ` 找到 `<snowlumaDir>/config/onebot_<botQQ>.json`，读取该账号的 OneBot HTTP 端口和访问令牌，并通过 `get_login_info` 校验实际登录账号。它不需要 SurfCore 控制台令牌或 `social-v2.json`。
+- SnowLuma 中每个 QQ 账号的 OneBot 端口必须互不冲突。插件只需要 HTTP 服务，不需要 WebSocket；`qq.snowlumaDir` 指向 SnowLuma 根目录（包含 `config/onebot_<QQ号>.json` 的那一层）。
+- 如果不想让插件扫描 SnowLuma 配置，也可以设置 `qq.httpUrl`，并用 `qq.accessTokenFile` 或 `qq.accessToken` 提供访问令牌；`qq.botQQ` 仍用于账号校验。
+- `qq.groups` 是报告要抄送的群；`commands.groups` 是允许聊天、查持仓和下指令的群。群里默认只接受 `commands.ownerQQ`，要让其他群成员也能使用，把他们的 QQ 加进 `commands.groupOperators`；不在授权列表里的成员会被忽略。机器人会回到来源会话发回执。
+- 想让股票监控和另一个 QQ 机器人完全隔离，就给股票监控单独一个 QQ 号，不和另一个角色同群。独立 QQ 不需要接入 SurfCore，也不会进入 SurfCore 的记忆卡。
+- 主人必须先加机器人为 QQ 好友；群聊需要机器人已经在群里。`commands.groupOperators` 里的成员也能修改持仓和成本，只应加入信任的人。
+
+### SurfCore 桥接（兼容旧配置）
+
 主人私聊走 SurfCore 的主人通知接口，群消息走群发接口；群白名单由 SurfCore 控制。
+
+```json
+"qq": {
+  "transport": "surfcore",
+  "bridgeUrl": "http://127.0.0.1:3100",
+  "consoleTokenFile": "C:\\Users\\YOUR_USER\\surfcore\\state\\console-token",
+  "notifyPath": "/api/notify/owner",
+  "groupSendPath": "/api/test-send",
+  "groups": []
+},
+"commands": {
+  "surfcoreStateFile": "C:\\Users\\YOUR_USER\\surfcore\\state\\social-v2.json",
+  "conversationKey": "private:2000000001",
+  "ownerQQ": "2000000001"
+}
+```
+
+`qq.transport` 缺省是 `surfcore`。`config.example.json` 默认展示 SnowLuma 直连配置。
 
 聊天用法见下面的 [QQ 聊天](#qq-聊天)。
 
 ## QQ 聊天
 
-主人在 QQ 私聊里直接用平常的话说就行，不用记指令格式。插件按规则理解（不调用大模型），每条回复只有几行。
+主人在 QQ 私聊里、以及 `commands.groups` 里被授权的群成员，都可以直接用平常的话说，不用记固定格式。插件按规则理解（不调用大模型），每条回复只有几行。
 
 **问个股**：说股票全称、简称或 6 位代码，例如“茅台怎么样”“宁德时代最近咋样？”“600519”“茅台能买吗”。回复大约 4～5 行：
 
@@ -105,16 +150,16 @@ dsh plugin add github:Linkus97/dsh-stock-monitor
 | 茅台卖了200股 | 减少持仓，平均成本不变 |
 | 茅台清仓了 | 移出持仓 |
 | 茅台成本改成1480 / 茅台现在300股 | 直接改成本 / 数量 |
-| 我的持仓 / 关注列表 / 股票帮助 | 列出持仓和盈亏 / 关注和今日精选 / 用法 |
+| 我的持仓 / 查持仓 / 持仓列表 / 关注列表 / 股票帮助 | 列出持仓和盈亏 / 关注和今日精选 / 用法 |
 
 数量要带“股”或“手”（1手=100股）；“五百股”这样的中文数字也行。简称对应多只股票时（比如“平安”），会先问是哪一只；自己的持仓和关注优先。跟股票无关的聊天不会回复。
 
 几点说明：
 
 - 股票名称表每周从新浪更新一次，存在 `data/stock-names.json`。
-- 聊天游标和待回答的问题保存在 `data/commands-state.json`，不会回放旧聊天记录。
+- 聊天游标和待回答的问题按会话保存：SurfCore 模式默认是 `data/commands-state.json`，SnowLuma 模式默认是 `data/commands-state-snowluma-<botQQ>.json`，群聊额外用 `commands-state-snowluma-<botQQ>.group-<群号>.json`；也可以用 `commands.stateFile` 覆盖基础文件名。每个会话首次运行都会记录当前历史，不会回放旧聊天记录。
 - 本机调试可以用 `node commands.mjs --say "茅台怎么样"` 看一句话会怎么被理解；这个命令不发 QQ，也不改配置。
-- 如果 SurfCore 本身也会回复主人私聊，同一条消息可能收到两条回复。
+- 使用 SurfCore 兼容模式时，如果 SurfCore 本身也会回复主人私聊，同一条消息可能收到两条回复。
 - 目前不记录已实现盈亏。
 
 ## 每日精选的板块选项
@@ -225,7 +270,7 @@ Unregister-ScheduledTask -TaskName DSH-StockCommands -Confirm:$false -ErrorActio
 ## 运行方式和权限
 
 - 启用期间，插件会启动本地 Node 子进程：`monitor.mjs tick` 每 60 秒一次，`commands.mjs` 每 20 秒一次；`stock_monitor_status` 和 `stock_monitor_picks` 工具也会按需启动它们。
-- 它会读写数据目录下的 `config.json`、`data/`、`out/` 和 `logs/`，读取配置的 SurfCore 令牌文件和 `social-v2.json` 状态，通过 HTTPS 请求东方财富/新浪/腾讯行情，并调用本机 SurfCore 桥接。没有遥测或其他外发上报。
+- 它会读写数据目录下的 `config.json`、`data/`、`out/` 和 `logs/`，通过 HTTPS 请求东方财富/新浪/腾讯行情。SnowLuma 直连时读取 `<SnowLuma>/config/onebot_<botQQ>.json`，调用本机 SnowLuma OneBot HTTP，并查询私聊和允许群的历史；SurfCore 兼容模式读取已配置的令牌文件和 `social-v2.json`。没有遥测或其他外发上报。
 - 插件本身不调用大模型；可选的 AI 深度复盘是另一个独立的 DSH 定时任务。
 
 ## 可选的 AI 深度复盘
