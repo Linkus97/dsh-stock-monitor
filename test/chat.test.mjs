@@ -69,6 +69,12 @@ test('lists, help, and names that need more detail', () => {
   assert.deepEqual(read('查持仓'), { intent: 'list_holdings' });
   assert.deepEqual(read('持仓列表'), { intent: 'list_holdings' });
   assert.deepEqual(read('当前持仓'), { intent: 'list_holdings' });
+  assert.deepEqual(read('查一下我现在的持仓'), { intent: 'list_holdings' });
+  assert.deepEqual(read('查一下我现在持仓'), { intent: 'list_holdings' });
+  assert.deepEqual(read('帮我查一下我的持仓'), { intent: 'list_holdings' });
+  assert.deepEqual(read('我现在持仓多少'), { intent: 'list_holdings' });
+  assert.deepEqual(read('我现在有哪些股票'), { intent: 'list_holdings' });
+  assert.deepEqual(read('我还持有啥'), { intent: 'list_holdings' });
   assert.deepEqual(read('关注列表'), { intent: 'list_watch' });
   assert.deepEqual(read('股票帮助'), { intent: 'help' });
   assert.deepEqual(read('帮助'), { intent: 'help' });
