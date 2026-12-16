@@ -18,17 +18,35 @@
     ],
     "pollMinutes": 10
   },
-  "thresholds": {
-    "indexAlertPct": 0.35,
-    "indexRapidPct": 0.25,
-    "stockAlertPct": 1.5,
-    "stockRapidPct": 0.8,
-    "sectorAlertPct": 1,
-    "sectorRapidPct": 0.7,
-    "breadthShiftPct": 8,
-    "volumeSpikeRatio": 1.7,
-    "minPushGapMinutes": 9,
-    "newsCriticalWindowMinutes": 45
+  "alerts": {
+    "enabled": true,
+    "indices": [
+      "sh",
+      "sz",
+      "cyb"
+    ],
+    "indexStepPct": 1,
+    "sectorStepPct": 2,
+    "holdingStepPct": 3,
+    "watchStepPct": 5,
+    "includeAutoPicks": false,
+    "indexRapidPct": 1,
+    "holdingRapidPct": 2,
+    "rapidCooldownMinutes": 30,
+    "breadthLowPct": 20,
+    "breadthHighPct": 80,
+    "holdingNews": true,
+    "urgentNewsKeywords": [
+      "降准",
+      "降息",
+      "暂停交易"
+    ],
+    "newsWindowMinutes": 45,
+    "minGapMinutes": 20,
+    "urgentGapMinutes": 5,
+    "maxPushesPerDay": 6,
+    "toGroups": false,
+    "style": "compact"
   },
   "qq": {
     "bridgeUrl": "http://127.0.0.1:3100",

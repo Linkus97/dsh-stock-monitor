@@ -18,7 +18,7 @@ An A-share market monitor for DeepSeek Harness (DSH). It runs inside the DSH Hos
 ## Features
 
 - **Pre-open** at 09:26 on trading days: index quotes, holdings, watchlist picks, technical signals and next-day probabilities.
-- **Intraday** threshold-based alerts, checked about every 10 minutes.
+- **Intraday alerts**, checked about every 10 minutes: an index, sector or holding alerts once each time its change on the day reaches a new step, plus fast moves, one-sided market breadth and company news about holdings. Alerts are short, spaced out, capped per day and go to the owner only by default. See [Intraday alert rules](#intraday-alert-rules).
 - **Close** at 15:06: close report, daily watchlist picks (main board by default; ChiNext and STAR Market are optional), and **holding P&L** — daily P&L when share quantities are set, plus cumulative P&L when average cost is set.
 - **QQ delivery**: reports go to the owner's private chat and configured groups through SurfCore.
 - **QQ commands** from the owner's private chat: add watchlist stocks, add or reduce holdings, set share quantities and average costs.
@@ -110,6 +110,49 @@ The plugin records its command cursor in `data/commands-state.json`, so old chat
 - `star` — STAR Market (688/689), off by default
 
 Beijing Stock Exchange, ST/delisting names, limit-up/limit-down stocks and N/C new listings are always excluded. Run `stock_monitor_picks` or the `picks` command after changing the setting to refresh immediately; otherwise the next close uses it.
+
+## Intraday alert rules
+
+An intraday alert is sent only in the cases below, and each one is short: what fired, the three main indices, market breadth, holdings and today's P&L.
+
+| Case | Default rule | Priority |
+| --- | --- | --- |
+| Indices (Shanghai, Shenzhen and ChiNext by default) | Once each time the change on the day reaches a new 1% step; also a move of more than 1% within about 10 minutes | Normal |
+| Watched sectors | Once each time the change on the day reaches a new 2% step | Normal |
+| Holdings | Once each time the change on the day reaches a new 3% step; also a move of more than 2% within about 10 minutes | High |
+| Manually watched stocks | Once each time the change on the day reaches a new 5% step | Normal |
+| Daily picks | No alerts by default | — |
+| Market breadth | Once a day each when the share of rising stocks falls to 20% or below, or rises to 80% or above | Normal |
+| News | Only news containing 降准, 降息 or 暂停交易, or company news (suspension, share sales, restructuring and so on) that names a holding | High |
+
+Each step alerts once a day, so a price hovering around a step does not repeat the alert. For example, Shanghai reaching +1.2% alerts once; falling back to +0.8% and rising to +1.3% stays quiet, and +2% alerts again. Auction moves and news already shown in the pre-open report do not alert again. If the plugin starts during the session, the first check only records the market and sends nothing.
+
+Pacing:
+
+- Normal alerts wait at least 20 minutes after the previous push, with at most 6 a day. A step alert that is held back is not lost; it is sent on a later check if the move still holds.
+- High-priority alerts (holdings and important news) wait at least 5 minutes after the previous push and do not count against the daily limit.
+- Intraday alerts go to the owner's private chat only by default; pre-open and close reports still go to groups.
+
+Tune the rules under `alerts` in `config.json` (set a step or fast-move threshold to `0` to turn that rule off):
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `true` | `false` turns off all intraday alerts; pre-open and close reports are unaffected |
+| `indices` | `["sh","sz","cyb"]` | Indices that can alert |
+| `indexStepPct` / `sectorStepPct` / `holdingStepPct` / `watchStepPct` | `1` / `2` / `3` / `5` | Step size (%) for indices, sectors, holdings and manually watched stocks |
+| `includeAutoPicks` | `false` | Whether daily picks alert with the watched-stock step |
+| `indexRapidPct` / `holdingRapidPct` | `1` / `2` | Move (%) between two checks that counts as a fast move |
+| `rapidCooldownMinutes` | `30` | Minimum time between two fast-move alerts for the same item |
+| `breadthLowPct` / `breadthHighPct` | `20` / `80` | Share of rising stocks (%) that counts as a one-sided market |
+| `holdingNews` | `true` | Alert on company news that names a holding |
+| `urgentNewsKeywords` | `["降准","降息","暂停交易"]` | Keywords that make a news item alert on its own |
+| `newsWindowMinutes` | `45` | Only news published within this window alerts |
+| `minGapMinutes` / `urgentGapMinutes` | `20` / `5` | Minimum time after the previous push for normal and high-priority alerts |
+| `maxPushesPerDay` | `6` | Daily limit for normal alerts; `0` means no limit |
+| `toGroups` | `false` | Also send intraday alerts to the groups in `qq.groups` |
+| `style` | `"compact"` | `"full"` restores the long report with forecasts, key levels and trading notes |
+
+When upgrading, an existing `config.json` without `alerts` uses the defaults above. The old `thresholds` settings are no longer used and can be removed.
 
 ## Tools
 

@@ -13,7 +13,7 @@ Thanks for helping improve `dsh-stock-monitor`.
 ## Pull requests
 
 - Keep each pull request focused on one change.
-- Add or update tests when command parsing, position accounting or P&L formatting changes.
+- Add or update tests when command parsing, position accounting, P&L formatting or intraday alert rules change.
 - Update `CHANGELOG.md` for user-visible or package changes.
 - If display metadata changes, update `locale/*.json`, `docs/` and the marketplace entry in `marketplace/`.
 - For plugin code changes, verify the behavior in a DSH profile when you can. Do not enable two schedulers (for example the plugin scheduler and the legacy Windows tasks) at the same time.

@@ -24,6 +24,7 @@ import {
 import {
   buildPreopenMessage,
   buildIntradayMessage,
+  buildAlertMessage,
   buildCloseMessage,
   buildAiInput,
   indicesBlock,
@@ -41,6 +42,14 @@ import {
 } from './lib/format.mjs';
 import { runDailyPicks } from './lib/picks.mjs';
 import { sendQQ } from './lib/qq.mjs';
+import {
+  alertSettings,
+  seedAlertState,
+  collectTriggers,
+  decidePush,
+  applyTriggers,
+  triggerLines,
+} from './lib/alerts.mjs';
 import { shortNewsText } from './lib/news.mjs';
 
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
@@ -66,12 +75,10 @@ function defaultState(date) {
     preopenSent: false,
     closeSent: false,
     pendingPreopen: null,
-    baseline: null,
+    alerts: null,
     lastPoll: null,
     lastPollAt: 0,
     lastPushAt: 0,
-    pollAmounts: [],
-    seenNews: [],
     holidayDate: null,
     closeDataDate: null,
     picksGeneratedDate: null,
@@ -96,9 +103,7 @@ function saveState(state) {
 
 function rollDay(state, parts) {
   if (state.date === parts.date) return state;
-  const seen = Array.isArray(state.seenNews) ? state.seenNews.slice(-300) : [];
   const next = defaultState(parts.date);
-  next.seenNews = seen;
   next.version = state.version || 1;
   return next;
 }
@@ -148,15 +153,6 @@ function snapshotKeyData(snapshot) {
   };
 }
 
-function addSeenNews(state, news) {
-  if (!Array.isArray(state.seenNews)) state.seenNews = [];
-  const set = new Set(state.seenNews);
-  for (const x of news || []) {
-    if (x?.id) set.add(x.id);
-  }
-  state.seenNews = [...set].slice(-600);
-}
-
 async function push(config, title, body, options = {}) {
   try {
     const res = await sendQQ(config, { title, body, ...options });
@@ -175,111 +171,6 @@ async function push(config, title, body, options = {}) {
     log(`QQ推送失败「${title}」: ${error?.message || error}`);
     throw error;
   }
-}
-
-function sessionOf(minutes) {
-  return minutes >= 13 * 60 ? 'pm' : 'am';
-}
-
-function evaluateAlert(snapshot, state, config) {
-  const triggers = [];
-  const base = state.baseline;
-  const th = config.thresholds || {};
-  if (!base || base.date !== snapshot.now.date) return triggers;
-
-  const added = new Set();
-  const analyze = (catKey, items, alertPct, rapidPct) => {
-    for (const it of items) {
-      const cur = it.quote;
-      if (!cur || cur.price == null) continue;
-      const b = base[catKey]?.[it.key];
-      const lp = state.lastPoll?.[catKey]?.[it.key];
-      let fired = false;
-      if (b?.price > 0) {
-        const d = (cur.price / b.price - 1) * 100;
-        if (Math.abs(d) >= alertPct) {
-          triggers.push(`${it.name} 较上次推送 ${fmtPct(d)}`);
-          fired = true;
-        }
-      }
-      if (!fired && lp?.price > 0) {
-        const d = (cur.price / lp.price - 1) * 100;
-        if (Math.abs(d) >= rapidPct) {
-          triggers.push(`${it.name} 约10分钟 ${fmtPct(d)}`);
-          fired = true;
-        }
-      }
-      if (fired) added.add(`${catKey}:${it.key}`);
-    }
-  };
-
-  analyze(
-    'indices',
-    snapshot.indices.filter((x) => ['sh', 'sz', 'cyb', 'kc50', 'hs300', 'zz1000'].includes(x.key)),
-    th.indexAlertPct ?? 0.35,
-    th.indexRapidPct ?? 0.25
-  );
-  analyze('sectors', snapshot.sectors, th.sectorAlertPct ?? 1.0, th.sectorRapidPct ?? 0.7);
-  analyze('stocks', snapshot.stocks, th.stockAlertPct ?? 1.5, th.stockRapidPct ?? 0.8);
-
-  if (base.breadth?.total && snapshot.breadth?.total) {
-    const d = (snapshot.breadth.upRatio - base.breadth.upRatio) * 100;
-    if (Math.abs(d) >= (th.breadthShiftPct ?? 8)) {
-      triggers.push(`上涨家数占比较上次 ${d >= 0 ? '+' : ''}${d.toFixed(0)}个百分点`);
-    }
-  }
-
-  const hist = Array.isArray(state.pollAmounts) ? state.pollAmounts : [];
-  if (hist.length >= 2 && snapshot.turnover?.amount > 0) {
-    const cur = {
-      date: snapshot.now.date,
-      minutes: snapshot.now.minutes,
-      amount: snapshot.turnover.amount,
-    };
-    const last = hist[hist.length - 1];
-    const prev = hist[hist.length - 2];
-    const sameSession =
-      sessionOf(cur.minutes) === sessionOf(last.minutes) &&
-      sessionOf(last.minutes) === sessionOf(prev.minutes);
-    const closeEnough =
-      cur.minutes - last.minutes <= 15 && last.minutes - prev.minutes <= 15;
-    if (last.date === cur.date && prev.date === cur.date && sameSession && closeEnough) {
-      const dCur = cur.amount - last.amount;
-      const dPrev = last.amount - prev.amount;
-      if (
-        dCur > 0 &&
-        dPrev > 0 &&
-        dCur / dPrev >= (th.volumeSpikeRatio ?? 1.7) &&
-        dCur > 5e9
-      ) {
-        triggers.push(`成交额10分钟放大 ${(dCur / dPrev).toFixed(1)}倍`);
-      }
-    }
-  }
-
-  const seen = new Set(state.seenNews || []);
-  const cutoff = Math.max(
-    Number(state.lastPushAt || 0),
-    Date.now() - (th.newsCriticalWindowMinutes ?? 45) * 60000
-  );
-  const fresh = (snapshot.news || [])
-    .filter((x) => x.trigger && !seen.has(x.id) && x.timeMs >= cutoff)
-    .slice(0, 2);
-  for (const x of fresh) {
-    triggers.push(`消息：${shortNewsText(x.text, 38)}`);
-  }
-
-  if (
-    state.lastPushAt &&
-    Date.now() - Number(state.lastPushAt) < (th.minPushGapMinutes ?? 9) * 60000
-  ) {
-    return [];
-  }
-  if (triggers.length > 10) {
-    triggers.splice(10);
-    triggers.push('等多项变化');
-  }
-  return triggers;
 }
 
 function appendSnapshot(snapshot) {
@@ -303,14 +194,11 @@ async function retryPendingPreopen(config, state) {
     await push(config, p.title, p.body);
     state.preopenSent = true;
     state.pendingPreopen = null;
-    state.baseline = p.baseline;
+    // Older pending entries have no alert state; the first intraday poll seeds one.
+    state.alerts = p.alerts ?? null;
     state.lastPoll = null;
-    state.pollAmounts = [];
     state.lastPushAt = Date.now();
     state.lastPollAt = p.createdAt || Date.now();
-    const set = new Set(state.seenNews || []);
-    for (const id of p.newsIds || []) set.add(id);
-    state.seenNews = [...set].slice(-600);
     saveState(state);
     log('盘前消息补发成功');
   } catch {
@@ -339,25 +227,24 @@ async function handlePreopen(config, state, parts) {
   const body = buildPreopenMessage(snapshot, { announcements });
   writeText(path.join(OUT_DIR, 'latest-preopen.md'), `【${title}】\n${body}\n`);
   appendSnapshot(snapshot);
+  // What the pre-open report shows (auction moves, news) does not alert again.
+  const alerts = seedAlertState(snapshot, cfg, parts.date);
   state.pendingPreopen = {
     date: parts.date,
     createdAt: Date.now(),
     title,
     body,
-    baseline: snapshotKeyData(snapshot),
-    newsIds: (snapshot.news || []).map((x) => x.id),
+    alerts,
   };
   saveState(state);
   try {
     await push(config, title, body);
     state.preopenSent = true;
     state.pendingPreopen = null;
-    state.baseline = snapshotKeyData(snapshot);
+    state.alerts = alerts;
     state.lastPoll = null;
-    state.pollAmounts = [];
     state.lastPushAt = Date.now();
     state.lastPollAt = Date.now();
-    addSeenNews(state, snapshot.news);
     saveState(state);
   } catch {
     log('盘前消息推送失败，已保存待重试');
@@ -373,32 +260,35 @@ async function handleIntraday(config, state, parts) {
     log('盘中：行情未更新（可能为非交易日或数据延迟）');
     return;
   }
-  const triggers = evaluateAlert(snapshot, state, config);
-  const data = snapshotKeyData(snapshot);
-  const hadBaseline = Boolean(state.baseline && state.baseline.date === parts.date);
-  if (triggers.length) {
-    const title = `A股异动 ${parts.month}-${parts.day} ${parts.time}`;
-    const body = buildIntradayMessage(snapshot, { triggers });
-    try {
-      await push(config, title, body);
-      state.baseline = data;
-      state.lastPushAt = Date.now();
-      log(`异动提醒已触发: ${triggers.join('; ')}`);
-    } catch {}
+  const settings = alertSettings(config);
+  const nowMs = Date.now();
+  if (!settings.enabled) {
+    // Intraday alerts are off; keep polling so snapshots and rapid-move data stay current.
+  } else if (!state.alerts || state.alerts.date !== parts.date) {
+    state.alerts = seedAlertState(snapshot, config, parts.date, nowMs);
+    log('盘中提醒：按当前行情建立今日基准，本轮不推送');
+  } else {
+    const triggers = collectTriggers(snapshot, state, config, nowMs);
+    const decision = decidePush(triggers, state, config, nowMs);
+    const lines = triggerLines(triggers);
+    if (decision.push) {
+      const title = `A股异动 ${parts.month}-${parts.day} ${parts.time}`;
+      const body =
+        settings.style === 'full'
+          ? buildIntradayMessage(snapshot, { triggers: lines })
+          : buildAlertMessage(snapshot, { triggers: lines, indexKeys: settings.indices });
+      try {
+        await push(config, title, body, { skipGroups: !settings.toGroups });
+        state.alerts = applyTriggers(state.alerts, triggers, nowMs);
+        state.lastPushAt = nowMs;
+        log(`异动提醒已推送（${decision.reason}）: ${lines.join('; ')}`);
+      } catch {}
+    } else if (triggers.length) {
+      log(`异动提醒暂缓（${decision.reason}）: ${lines.join('; ')}`);
+    }
   }
-  if (!hadBaseline) state.baseline = data;
-  state.lastPoll = data;
+  state.lastPoll = snapshotKeyData(snapshot);
   state.lastPollAt = Date.now();
-  state.pollAmounts = [
-    ...(Array.isArray(state.pollAmounts) ? state.pollAmounts : []),
-    {
-      ts: Date.now(),
-      date: parts.date,
-      minutes: parts.minutes,
-      amount: snapshot.turnover.amount,
-    },
-  ].slice(-6);
-  addSeenNews(state, snapshot.news);
   saveState(state);
   appendSnapshot(snapshot);
 }
@@ -427,13 +317,9 @@ async function handleClose(config, state, parts) {
   try {
     await push(config, title, body);
     state.closeSent = true;
-    const data = snapshotKeyData(snapshot);
-    state.baseline = data;
-    state.lastPoll = data;
+    state.lastPoll = snapshotKeyData(snapshot);
     state.lastPollAt = Date.now();
     state.lastPushAt = Date.now();
-    state.pollAmounts = [];
-    addSeenNews(state, snapshot.news);
     saveState(state);
     log('收盘总结推送成功');
   } catch {
@@ -721,52 +607,37 @@ async function main() {
   }
 
   if (cmd === 'selftest') {
+    // Checks the alert rules against live data: an unchanged market must stay
+    // quiet, and a market moved by two steps must alert.
     const snapshot = await buildSnapshot(config, { mode: 'intraday' });
-    const seenNews = (snapshot.news || []).map((x) => x.id);
-    const quietTriggers = evaluateAlert(
-      snapshot,
-      {
-        date: snapshot.now.date,
-        baseline: snapshotKeyData(snapshot),
-        lastPoll: snapshotKeyData(snapshot),
-        pollAmounts: [],
-        seenNews,
-        lastPushAt: 0,
-      },
-      config
-    );
+    const settings = alertSettings(config);
+    const nowMs = Date.now();
+    const quietState = {
+      alerts: seedAlertState(snapshot, config, snapshot.now.date, nowMs),
+      lastPoll: { ...snapshotKeyData(snapshot), ts: nowMs - 10 * 60000 },
+      lastPushAt: 0,
+    };
+    const quietTriggers = collectTriggers(snapshot, quietState, config, nowMs);
     const moved = structuredClone(snapshot);
-    for (const it of moved.indices) {
-      if (it.quote) {
-        it.quote.price *= 1.006;
-        it.quote.pct = (it.quote.pct || 0) + 0.6;
+    const bump = (items, step) => {
+      for (const it of items) {
+        if (!it.quote || !(step > 0)) continue;
+        const pct = Math.abs(it.quote.pct || 0) + 2.1 * step;
+        if (it.quote.prevClose > 0) it.quote.price = it.quote.prevClose * (1 + pct / 100);
+        it.quote.pct = pct;
       }
-    }
-    for (const it of moved.stocks) {
-      if (it.quote) {
-        it.quote.price *= 1.03;
-        it.quote.pct = (it.quote.pct || 0) + 3;
-      }
-    }
-    moved.breadth.upRatio = Math.min(1, (moved.breadth.upRatio || 0.5) + 0.12);
-    const triggers = evaluateAlert(
-      moved,
-      {
-        date: moved.now.date,
-        baseline: snapshotKeyData(snapshot),
-        lastPoll: snapshotKeyData(snapshot),
-        pollAmounts: [],
-        seenNews,
-        lastPushAt: 0,
-      },
-      config
-    );
-    const message = buildIntradayMessage(moved, { triggers });
+    };
+    bump(moved.indices, settings.indexStepPct);
+    bump(moved.stocks.filter((s) => s.holding), settings.holdingStepPct);
+    const triggers = collectTriggers(moved, quietState, config, nowMs);
+    const lines = triggerLines(triggers);
+    const message = buildAlertMessage(moved, { triggers: lines, indexKeys: settings.indices });
     console.log(
       JSON.stringify(
         {
-          quietTriggers,
-          movedTriggers: triggers,
+          quietTriggers: triggerLines(quietTriggers),
+          movedTriggers: lines,
+          decision: decidePush(triggers, quietState, config, nowMs),
           messageLength: message.length,
           ok: quietTriggers.length === 0 && triggers.length > 0,
         },
