@@ -1,6 +1,6 @@
 {
   "name": "dsh-stock-monitor",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "A-share stock monitor with scheduled reports, quieter tiered alerts, watchlist picks and tracked results, holding P&L, and natural-language QQ chat through SnowLuma OneBot for a specified bot QQ (or the legacy SurfCore bridge).",
   "type": "module",
   "main": "./index.js",
